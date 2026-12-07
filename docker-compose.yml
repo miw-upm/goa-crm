@@ -28,6 +28,4 @@ secrets:
 #> curl.exe -H "Authorization: Bearer $env:GITHUB_TOKEN" https://api.github.com/user
 
 #> docker compose up --build -d
-#> docker compose up --build -d --scale goa-billing=2
-
-#> docker logs -f goa-billing
+#> docker logs -f goa-crm
