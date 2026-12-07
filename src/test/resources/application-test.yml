@@ -6,7 +6,7 @@ de:
   flapdoodle:
     mongodb:
       embedded:
-        version: 7.0.16
+        version: 8.0.23
 
 eureka:
   client:
