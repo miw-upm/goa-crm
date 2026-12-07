@@ -24,6 +24,7 @@ import java.util.Map;
 
 import es.upm.api.domain.model.external.EngagementSnapshot;
 import es.upm.api.domain.model.external.UserSnapshot;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import org.springframework.http.MediaType;
@@ -39,10 +40,10 @@ class PhoneCallResourceFT {
     private static final String EMPLOYEE = "00000000-0000-0000-0000-000000000002";
     private static final String LETTER = "00000000-0000-0000-0000-000000000003";
     private static final String CUSTOMER_JSON = """
-            {"id":"%s","firstName":"Ana","mobile":"666123666","role":"CUSTOMER"}
+            {"id":"%s","firstName":"Ana","mobile":"666123666","role":"CUSTOMER","city":"Alcalá de Henares"}
             """.formatted(CUSTOMER);
     private record Call(UUID id, String contactName, UserSnapshot customer, EngagementSnapshot engagement,
-                        LocalDateTime occurredAt, UserSnapshot handledBy) {}
+                        LocalDateTime occurredAt, Instant endedAt, UserSnapshot handledBy) {}
     private static HttpServer peers;
 
     @Autowired private RestTestClient http;
@@ -94,9 +95,11 @@ class PhoneCallResourceFT {
 
     @Test
     void newContactIsStoredWithEmployeeAndCorrectedTime() {
+        Instant beforeSave = Instant.ofEpochMilli(System.currentTimeMillis());
         Call saved = create(Map.of("phoneNumber","611000001","contactName","Nuevo contacto",
                 "occurredAt","2026-01-20T12:15","reason","PAID_CONSULTATION","summary","Solicita cita"));
         Call read = reread(saved);
+        assertThat(read.endedAt()).isBetween(beforeSave, Instant.now()).isEqualTo(saved.endedAt());
         assertThat(read.contactName()).isEqualTo("Nuevo contacto");
         assertThat(read.customer()).isNull();
         assertThat(read.engagement()).isNull();
@@ -107,7 +110,8 @@ class PhoneCallResourceFT {
     @Test
     void existingCustomerIsFoundByFragmentAndLinkedToTheirOpenLetter() {
         http.get().uri("/phone-calls/customers?mobile=23").headers(h -> h.setBearerAuth("staff"))
-                .exchange().expectStatus().isOk().expectBody().jsonPath("$[0].id").isEqualTo(CUSTOMER);
+                .exchange().expectStatus().isOk().expectBody().jsonPath("$[0].id").isEqualTo(CUSTOMER)
+                .jsonPath("$[0].city").isEqualTo("Alcalá de Henares");
         http.get().uri("/phone-calls/customers/" + CUSTOMER + "/engagements").headers(h -> h.setBearerAuth("staff"))
                 .exchange().expectStatus().isOk().expectBody().jsonPath("$[0].procedureTitles[0]").isEqualTo("Herencia")
                 .jsonPath("$[1]").doesNotExist();

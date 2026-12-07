@@ -12,6 +12,7 @@ public class UserSnapshot {
     private String firstName;
     private String familyName;
     private String mobile;
+    private String city;
 
     public String fullName() {
         return familyName == null ? firstName : firstName + " " + familyName;

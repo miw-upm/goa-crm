@@ -10,6 +10,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -24,6 +25,9 @@ public class PhoneCall {
     @Builder.Default
     @NotNull
     private LocalDateTime occurredAt = LocalDateTime.now();
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Instant endedAt;
 
     @NotBlank
     private String phoneNumber;

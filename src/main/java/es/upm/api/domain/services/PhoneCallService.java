@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -36,7 +37,8 @@ public class PhoneCallService {
     }
 
     public PhoneCall create(PhoneCallCreation input, String employeeMobile) {
-        PhoneCall call = PhoneCall.builder().id(UUID.randomUUID()).phoneNumber(input.phoneNumber())
+        Instant endedAt = Instant.ofEpochMilli(System.currentTimeMillis());
+        PhoneCall call = PhoneCall.builder().id(UUID.randomUUID()).phoneNumber(input.phoneNumber()).endedAt(endedAt)
                 .occurredAt(input.occurredAt() == null ? LocalDateTime.now() : input.occurredAt())
                 .direction(input.direction() == null ? CallDirection.INCOMING : input.direction())
                 .reason(input.reason()).summary(input.summary().trim()).outcome(input.outcome())
