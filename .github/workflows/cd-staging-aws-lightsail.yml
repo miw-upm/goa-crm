@@ -81,7 +81,7 @@ jobs:
               ghcr.io/${{ env.REPOSITORY }}@${{ steps.image.outputs.digest }}
             
             echo "⏳ Esperando a que se levante"      
-            for i in $(seq 1 6); do  # 1 minutos
+            for i in $(seq 1 18); do  # 3 minutos
               sleep 10
               STATUS=$(docker inspect --format='{{.State.Health.Status}}' ${{ env.ARTIFACT }} 2>/dev/null)
               echo "Intento $i: $STATUS"
