@@ -3,19 +3,15 @@ package es.upm.api.adapter.in.resources.httperrors;
 import es.upm.miw.exception.*;
 import feign.FeignException;
 import feign.RetryableException;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
-import org.apache.logging.log4j.LogManager;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-@ControllerAdvice
-@RequiredArgsConstructor
+@RestControllerAdvice
 @Log4j2
 public class ApiExceptionHandler {
 
@@ -23,9 +19,8 @@ public class ApiExceptionHandler {
     @ExceptionHandler({
             org.springframework.security.access.AccessDeniedException.class
     })
-    @ResponseBody
     public void unauthorizedRequest(Exception exception) {
-        LogManager.getLogger(this.getClass()).debug(() -> "Unauthorized: " + exception.getMessage());
+        log.debug("Unauthorized: {}", exception.getMessage());
     }
 
     @ResponseStatus(HttpStatus.NOT_FOUND)
@@ -34,7 +29,6 @@ public class ApiExceptionHandler {
             ResponseStatusException.class
 
     })
-    @ResponseBody
     public ErrorMessage noResourceFoundRequest(Exception exception) {
         return new ErrorMessage(new NotFoundException(
                 "Path no encontrado... **/actuator/info, **/swagger-ui.html, **/v3/api-docs, .well-known/openid-configuration"));
@@ -44,7 +38,6 @@ public class ApiExceptionHandler {
     @ExceptionHandler({
             NotFoundException.class
     })
-    @ResponseBody
     public ErrorMessage notFoundRequest(Exception exception) {
         return new ErrorMessage(exception);
     }
@@ -60,7 +53,6 @@ public class ApiExceptionHandler {
             org.springframework.http.converter.HttpMessageNotReadableException.class,
             org.springframework.beans.FatalBeanException.class
     })
-    @ResponseBody
     public ErrorMessage badRequest(Exception exception) {
         return new ErrorMessage(exception);
     }
@@ -69,7 +61,6 @@ public class ApiExceptionHandler {
     @ExceptionHandler({
             ConflictException.class
     })
-    @ResponseBody
     public ErrorMessage conflict(Exception exception) {
         return new ErrorMessage(exception);
     }
@@ -78,7 +69,6 @@ public class ApiExceptionHandler {
     @ExceptionHandler({
             ForbiddenException.class
     })
-    @ResponseBody
     public ErrorMessage forbidden(Exception exception) {
         return new ErrorMessage(exception);
     }
@@ -89,7 +79,6 @@ public class ApiExceptionHandler {
             RetryableException.class,
             FeignException.class
     })
-    @ResponseBody
     public ErrorMessage badGateway(Exception exception) {
         return new ErrorMessage(exception);
     }
@@ -98,7 +87,6 @@ public class ApiExceptionHandler {
     @ExceptionHandler({
             InfrastructureException.class
     })
-    @ResponseBody
     public ErrorMessage infrastructure(ApiException exception) {
         log.error("Infrastructure failure: {}", exception.getMessage(), exception);
         return new ErrorMessage(exception);
@@ -108,7 +96,6 @@ public class ApiExceptionHandler {
     @ExceptionHandler({
             Exception.class
     })
-    @ResponseBody
     public ErrorMessage exception(Exception exception) { //WARNING!!!. It is caught for unforeseen cases.The error must be properly handled or caught.
         log.error("Unexpected exception", exception);
         return new ErrorMessage(exception);
