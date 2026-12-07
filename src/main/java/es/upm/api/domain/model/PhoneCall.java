@@ -10,8 +10,10 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.UUID;
 
 @Builder
@@ -19,12 +21,14 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 public class PhoneCall {
+    public static final ZoneId OFFICE_ZONE = ZoneId.of("Europe/Madrid");
+
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private UUID id;
 
     @Builder.Default
     @NotNull
-    private LocalDateTime occurredAt = LocalDateTime.now();
+    private LocalDateTime occurredAt = LocalDateTime.now(OFFICE_ZONE);
 
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Instant endedAt;
@@ -50,4 +54,13 @@ public class PhoneCall {
 
     private UserSnapshot customer;
     private EngagementSnapshot engagement;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    public Long getDurationMinutes() {
+        if (occurredAt == null || endedAt == null) {
+            return null;
+        }
+        Instant start = occurredAt.atZone(OFFICE_ZONE).toInstant();
+        return start.isAfter(endedAt) ? null : Duration.between(start, endedAt).toMinutes();
+    }
 }

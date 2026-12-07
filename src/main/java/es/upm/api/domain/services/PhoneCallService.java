@@ -40,7 +40,7 @@ public class PhoneCallService {
     public PhoneCall create(PhoneCallCreation input, String employeeMobile) {
         Instant endedAt = Instant.ofEpochMilli(System.currentTimeMillis());
         PhoneCall call = PhoneCall.builder().id(UUID.randomUUID()).phoneNumber(input.phoneNumber()).endedAt(endedAt)
-                .occurredAt(input.occurredAt() == null ? LocalDateTime.now() : input.occurredAt())
+                .occurredAt(input.occurredAt() == null ? LocalDateTime.ofInstant(endedAt, PhoneCall.OFFICE_ZONE) : input.occurredAt())
                 .direction(input.direction() == null ? CallDirection.INCOMING : input.direction())
                 .reason(input.reason()).summary(input.summary().trim()).outcome(input.outcome())
                 .handledBy(users.readEmployee(employeeMobile)).build();

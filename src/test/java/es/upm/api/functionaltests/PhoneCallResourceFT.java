@@ -43,7 +43,7 @@ class PhoneCallResourceFT {
             {"id":"%s","firstName":"Ana","mobile":"666123666","role":"CUSTOMER","city":"Alcalá de Henares"}
             """.formatted(CUSTOMER);
     private record Call(UUID id, String contactName, UserSnapshot customer, EngagementSnapshot engagement,
-                        LocalDateTime occurredAt, Instant endedAt, UserSnapshot handledBy) {}
+                        LocalDateTime occurredAt, Instant endedAt, Long durationMinutes, UserSnapshot handledBy) {}
     private static HttpServer peers;
 
     @Autowired private RestTestClient http;
@@ -100,6 +100,8 @@ class PhoneCallResourceFT {
                 "occurredAt","2026-01-20T12:15","reason","PAID_CONSULTATION","summary","Solicita cita"));
         Call read = reread(saved);
         assertThat(read.endedAt()).isBetween(beforeSave, Instant.now()).isEqualTo(saved.endedAt());
+        assertThat(read.durationMinutes()).isEqualTo(java.time.Duration.between(
+                Instant.parse("2026-01-20T11:15:00Z"), read.endedAt()).toMinutes());
         assertThat(read.contactName()).isEqualTo("Nuevo contacto");
         assertThat(read.customer()).isNull();
         assertThat(read.engagement()).isNull();
