@@ -27,6 +27,7 @@ public class PhoneCallEntity {
     private CallReason reason;
     private String summary;
     private String outcome;
+    private CallFollowUp followUp;
     private UserSnapshot handledBy;
     private UserSnapshot customer;
     private EngagementSnapshot engagement;

@@ -22,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
+import es.upm.api.domain.model.CallFollowUp;
 import es.upm.api.domain.model.external.EngagementSnapshot;
 import es.upm.api.domain.model.external.UserSnapshot;
 import java.time.Instant;
@@ -43,7 +44,7 @@ class PhoneCallResourceFT {
             {"id":"%s","firstName":"Ana","mobile":"666123666","role":"CUSTOMER","city":"Alcalá de Henares"}
             """.formatted(CUSTOMER);
     private record Call(UUID id, String contactName, UserSnapshot customer, EngagementSnapshot engagement,
-                        LocalDateTime occurredAt, Instant endedAt, Long durationMinutes, UserSnapshot handledBy) {}
+                        LocalDateTime occurredAt, Instant endedAt, Long durationMinutes, UserSnapshot handledBy, CallFollowUp followUp) {}
     private static HttpServer peers;
 
     @Autowired private RestTestClient http;
@@ -65,8 +66,11 @@ class PhoneCallResourceFT {
             case "/users" -> "[" + CUSTOMER_JSON + "]";
             case "/users/" + CUSTOMER, "/users/666123666" -> CUSTOMER_JSON;
             case "/users/6" -> """
-                    {"id":"%s","mobile":"6","firstName":"Operadora","role":"OPERATOR"}
+                    {"id":"%s","mobile":"6","firstName":"Operadora","role":"OPERATOR","active":true}
                     """.formatted(EMPLOYEE);
+            case "/users/7" -> """
+                    {"id":"00000000-0000-0000-0000-000000000007","mobile":"7","firstName":"Letrada","role":"LAWYER","active":true}
+                    """;
             case "/engagement-letters" -> """
                     [{"id":"%s","owner":{"id":"%s"},"legalProcedures":[{"title":"Herencia"}]},
                      {"id":"%s","owner":{"id":"%s"},"legalProcedures":[{"title":"Otro asunto"}]}]
@@ -138,6 +142,34 @@ class PhoneCallResourceFT {
     }
 
     @Test
+    void assignsFollowUpToEmployeeWhenRegisteringCall() {
+        for (String mobile : List.of("6", "7")) {
+            Map<String, String> followUp = new java.util.HashMap<>(Map.of("task", " Confirmar cita ", "followUpDate", "2027-01-15"));
+            if (mobile.equals("7")) {
+                followUp.put("assigneeMobile", mobile);
+                followUp.put("dueDate", "2027-01-17");
+            }
+            Call call = reread(create(Map.of("phoneNumber","611000001","contactName","Nuevo","reason","OTHER",
+                    "summary","Solicita cita","followUp", followUp)));
+            assertThat(call.followUp().task()).isEqualTo("Confirmar cita");
+            assertThat(call.followUp().assignee().getMobile()).isEqualTo(mobile);
+            assertThat(call.followUp().followUpDate()).hasToString("2027-01-15");
+            assertThat(call.followUp().dueDate()).isEqualTo(mobile.equals("7") ? java.time.LocalDate.of(2027, 1, 17) : null);
+        }
+    }
+
+    @Test
+    void rejectsIncompleteFollowUpAndCustomerAsAssignee() {
+        for (var followUp : List.of(Map.of("task","Confirmar cita"), Map.of("task"," ", "followUpDate","2027-01-15"),
+                Map.of("task","Confirmar cita","assigneeMobile","666123666","followUpDate","2027-01-15"))) {
+            http.post().uri("/phone-calls").headers(h -> h.setBearerAuth("staff"))
+                    .contentType(MediaType.APPLICATION_JSON).body(Map.of("phoneNumber","611000001","contactName","Nuevo",
+                            "reason","OTHER","summary","Solicita cita","followUp",followUp))
+                    .exchange().expectStatus().isBadRequest();
+        }
+    }
+
+    @Test
     void rejectsPartialMobileAndUnrelatedLetter() {
         for (var body : List.of(
                 Map.of("phoneNumber","23","contactName","Nuevo","reason","OTHER","summary","Consulta"),
@@ -148,7 +180,7 @@ class PhoneCallResourceFT {
         }
     }
 
-    private Call create(Map<String,String> input) {
+    private Call create(Map<String,?> input) {
         return http.post().uri("/phone-calls").headers(h -> h.setBearerAuth("staff"))
                 .contentType(MediaType.APPLICATION_JSON).body(input).exchange().expectStatus().is2xxSuccessful()
                 .expectBody(Call.class).returnResult().getResponseBody();

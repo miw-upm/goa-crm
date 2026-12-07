@@ -9,5 +9,6 @@ public interface UserFinder {
     List<UserSnapshot> findCustomers(String mobile);
     UserSnapshot readCustomer(UUID id);
     Optional<UserSnapshot> customerByMobile(String mobile);
+    UserSnapshot readAssignableEmployee(String mobile);
     UserSnapshot readEmployee(String mobile);
 }

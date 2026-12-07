@@ -48,6 +48,7 @@ public class PhoneCall {
     private String summary;
 
     private String outcome;
+    private CallFollowUp followUp;
 
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private UserSnapshot handledBy;

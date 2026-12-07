@@ -8,7 +8,7 @@ import java.util.UUID;
 
 @FeignClient(name = "goa-user")
 interface GoaUserClient {
-    record User(UUID id, String firstName, String familyName, String mobile, String role, String city) {
+    record User(UUID id, String firstName, String familyName, String mobile, String role, String city, Boolean active) {
         UserSnapshot snapshot() {
             return new UserSnapshot(id, firstName, familyName, mobile, "CUSTOMER".equals(role) ? city : null);
         }

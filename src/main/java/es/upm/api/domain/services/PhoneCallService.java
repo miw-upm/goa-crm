@@ -1,6 +1,7 @@
 package es.upm.api.domain.services;
 
 import es.upm.api.domain.model.CallDirection;
+import es.upm.api.domain.model.CallFollowUp;
 import es.upm.api.domain.model.PhoneCall;
 import es.upm.api.domain.model.criteria.PhoneCallFindCriteria;
 import es.upm.api.domain.model.creation.PhoneCallCreation;
@@ -68,6 +69,15 @@ public class PhoneCallService {
             } else if (!open.isEmpty()) {
                 throw new BadRequestException("Seleccione una hoja de encargo.");
             }
+        }
+        if (input.followUp() != null) {
+            var followUp = input.followUp();
+            if (followUp.dueDate() != null && followUp.dueDate().isBefore(followUp.followUpDate())) {
+                throw new BadRequestException("La fecha límite debe ser igual o posterior a la fecha de seguimiento.");
+            }
+            UserSnapshot assignee = followUp.assigneeMobile() == null || employeeMobile.equals(followUp.assigneeMobile())
+                    ? call.getHandledBy() : users.readAssignableEmployee(followUp.assigneeMobile());
+            call.setFollowUp(new CallFollowUp(followUp.task().trim(), assignee, followUp.followUpDate(), followUp.dueDate()));
         }
         return calls.create(call);
     }

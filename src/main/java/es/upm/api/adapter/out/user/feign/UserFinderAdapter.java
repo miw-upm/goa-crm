@@ -47,6 +47,24 @@ public class UserFinderAdapter implements UserFinder {
 
     @Override
     public UserSnapshot readEmployee(String mobile) {
-        return users.read(mobile).snapshot();
+        return readEmployee(mobile, List.of("ADMIN", "MANAGER", "LAWYER", "OPERATOR"));
+    }
+
+    @Override
+    public UserSnapshot readAssignableEmployee(String mobile) {
+        return readEmployee(mobile, List.of("MANAGER", "LAWYER", "OPERATOR"));
+    }
+
+    private UserSnapshot readEmployee(String mobile, List<String> roles) {
+        GoaUserClient.User user;
+        try {
+            user = users.read(mobile);
+        } catch (FeignException.NotFound exception) {
+            throw new BadRequestException("No se ha encontrado al empleado.");
+        }
+        if (!Boolean.TRUE.equals(user.active()) || !roles.contains(user.role())) {
+            throw new BadRequestException("El responsable debe ser un empleado activo.");
+        }
+        return user.snapshot();
     }
 }
