@@ -1,6 +1,7 @@
 package es.upm.api.adapter.in.resources;
 
 import es.upm.api.domain.model.PhoneCall;
+import es.upm.api.domain.model.criteria.PhoneCallFindCriteria;
 import es.upm.api.domain.model.creation.PhoneCallCreation;
 import es.upm.api.domain.model.external.EngagementSnapshot;
 import es.upm.api.domain.model.external.UserSnapshot;
@@ -29,8 +30,8 @@ public class PhoneCallResource {
     }
 
     @GetMapping
-    public List<PhoneCall> findRecent() {
-        return service.findRecent();
+    public List<PhoneCall> findRecent(PhoneCallFindCriteria criteria) {
+        return service.findRecent(criteria);
     }
 
     @GetMapping("/customers")

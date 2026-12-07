@@ -123,6 +123,19 @@ class PhoneCallResourceFT {
     }
 
     @Test
+    void searchesByPartialContactNameAndInclusiveCallDate() {
+        Call match = create(Map.of("phoneNumber","611000001","contactName","Ana Prueba CRM",
+                "occurredAt","2026-01-20T00:00","reason","OTHER","summary","Consulta"));
+        create(Map.of("phoneNumber","611000002","contactName","Ana Prueba CRM",
+                "occurredAt","2026-01-19T23:59","reason","OTHER","summary","Consulta"));
+        create(Map.of("phoneNumber","611000003","contactName","Otro contacto",
+                "occurredAt","2026-01-21T09:00","reason","OTHER","summary","Consulta"));
+        http.get().uri("/phone-calls?client=prueba&fromDate=2026-01-20").headers(h -> h.setBearerAuth("staff"))
+                .exchange().expectStatus().isOk().expectBody(Call[].class).value(calls ->
+                        assertThat(calls).extracting(Call::id).containsExactly(match.id()));
+    }
+
+    @Test
     void rejectsPartialMobileAndUnrelatedLetter() {
         for (var body : List.of(
                 Map.of("phoneNumber","23","contactName","Nuevo","reason","OTHER","summary","Consulta"),
