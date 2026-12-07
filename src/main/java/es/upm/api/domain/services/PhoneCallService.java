@@ -3,6 +3,7 @@ package es.upm.api.domain.services;
 import es.upm.api.domain.model.CallDirection;
 import es.upm.api.domain.model.CallFollowUp;
 import es.upm.api.domain.model.PhoneCall;
+import es.upm.api.domain.model.FollowUpStatus;
 import es.upm.api.domain.model.criteria.PhoneCallFindCriteria;
 import es.upm.api.domain.model.creation.PhoneCallCreation;
 import es.upm.api.domain.model.external.EngagementSnapshot;
@@ -16,7 +17,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -41,7 +41,7 @@ public class PhoneCallService {
     public PhoneCall create(PhoneCallCreation input, String employeeMobile) {
         Instant endedAt = Instant.ofEpochMilli(System.currentTimeMillis());
         PhoneCall call = PhoneCall.builder().id(UUID.randomUUID()).phoneNumber(input.phoneNumber()).endedAt(endedAt)
-                .occurredAt(input.occurredAt() == null ? LocalDateTime.ofInstant(endedAt, PhoneCall.OFFICE_ZONE) : input.occurredAt())
+                .occurredAt(input.occurredAt() == null ? endedAt : input.occurredAt())
                 .direction(input.direction() == null ? CallDirection.INCOMING : input.direction())
                 .reason(input.reason()).summary(input.summary().trim()).outcome(input.outcome())
                 .handledBy(users.readEmployee(employeeMobile)).build();
@@ -77,9 +77,17 @@ public class PhoneCallService {
             }
             UserSnapshot assignee = followUp.assigneeMobile() == null || employeeMobile.equals(followUp.assigneeMobile())
                     ? call.getHandledBy() : users.readAssignableEmployee(followUp.assigneeMobile());
-            call.setFollowUp(new CallFollowUp(followUp.task().trim(), assignee, followUp.followUpDate(), followUp.dueDate()));
+            call.setFollowUp(new CallFollowUp(followUp.task().trim(), assignee, followUp.followUpDate(), followUp.dueDate(), null));
         }
         return calls.create(call);
+    }
+
+    public List<PhoneCall> findFollowUps(String employeeMobile, FollowUpStatus status) {
+        return calls.findFollowUps(users.readEmployee(employeeMobile).getId(), status);
+    }
+
+    public void resolve(UUID callId, String employeeMobile) {
+        calls.resolve(callId, users.readEmployee(employeeMobile).getId());
     }
 
     public List<PhoneCall> findRecent(PhoneCallFindCriteria criteria) {

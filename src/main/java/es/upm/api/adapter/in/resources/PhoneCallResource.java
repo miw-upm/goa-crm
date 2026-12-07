@@ -1,6 +1,7 @@
 package es.upm.api.adapter.in.resources;
 
 import es.upm.api.domain.model.PhoneCall;
+import es.upm.api.domain.model.FollowUpStatus;
 import es.upm.api.domain.model.criteria.PhoneCallFindCriteria;
 import es.upm.api.domain.model.creation.PhoneCallCreation;
 import es.upm.api.domain.model.external.EngagementSnapshot;
@@ -32,6 +33,17 @@ public class PhoneCallResource {
     @GetMapping
     public List<PhoneCall> findRecent(PhoneCallFindCriteria criteria) {
         return service.findRecent(criteria);
+    }
+
+    @GetMapping("/pending")
+    public List<PhoneCall> findFollowUps(Principal employee, @RequestParam(defaultValue = "PENDING") FollowUpStatus status) {
+        return service.findFollowUps(employee.getName(), status);
+    }
+
+    @PutMapping("/{id}/follow-up/resolve")
+    @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    public void resolve(@PathVariable UUID id, Principal employee) {
+        service.resolve(id, employee.getName());
     }
 
     @GetMapping("/customers")

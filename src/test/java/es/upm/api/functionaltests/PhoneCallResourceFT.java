@@ -26,7 +26,6 @@ import es.upm.api.domain.model.CallFollowUp;
 import es.upm.api.domain.model.external.EngagementSnapshot;
 import es.upm.api.domain.model.external.UserSnapshot;
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.util.UUID;
 import org.springframework.http.MediaType;
 
@@ -44,7 +43,7 @@ class PhoneCallResourceFT {
             {"id":"%s","firstName":"Ana","mobile":"666123666","role":"CUSTOMER","city":"Alcalá de Henares"}
             """.formatted(CUSTOMER);
     private record Call(UUID id, String contactName, UserSnapshot customer, EngagementSnapshot engagement,
-                        LocalDateTime occurredAt, Instant endedAt, Long durationMinutes, UserSnapshot handledBy, CallFollowUp followUp) {}
+                        Instant occurredAt, Instant endedAt, Long durationMinutes, UserSnapshot handledBy, CallFollowUp followUp) {}
     private static HttpServer peers;
 
     @Autowired private RestTestClient http;
@@ -79,7 +78,7 @@ class PhoneCallResourceFT {
         };
         byte[] body = json.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "application/json");
-        int status = "Bearer staff".equals(exchange.getRequestHeaders().getFirst("Authorization")) ? 200 : 401;
+        int status = List.of("Bearer staff", "Bearer lawyer").contains(exchange.getRequestHeaders().getFirst("Authorization")) ? 200 : 401;
         exchange.sendResponseHeaders(json.isEmpty() ? 404 : status, body.length);
         try (var stream = exchange.getResponseBody()) {
             stream.write(body);
@@ -101,7 +100,7 @@ class PhoneCallResourceFT {
     void newContactIsStoredWithEmployeeAndCorrectedTime() {
         Instant beforeSave = Instant.ofEpochMilli(System.currentTimeMillis());
         Call saved = create(Map.of("phoneNumber","611000001","contactName","Nuevo contacto",
-                "occurredAt","2026-01-20T12:15","reason","PAID_CONSULTATION","summary","Solicita cita"));
+                "occurredAt","2026-01-20T12:15:00+01:00","reason","PAID_CONSULTATION","summary","Solicita cita"));
         Call read = reread(saved);
         assertThat(read.endedAt()).isBetween(beforeSave, Instant.now()).isEqualTo(saved.endedAt());
         assertThat(read.durationMinutes()).isEqualTo(java.time.Duration.between(
@@ -109,7 +108,7 @@ class PhoneCallResourceFT {
         assertThat(read.contactName()).isEqualTo("Nuevo contacto");
         assertThat(read.customer()).isNull();
         assertThat(read.engagement()).isNull();
-        assertThat(read.occurredAt()).hasToString("2026-01-20T12:15");
+        assertThat(read.occurredAt()).isEqualTo(Instant.parse("2026-01-20T11:15:00Z"));
         assertThat(read.handledBy().getId()).hasToString(EMPLOYEE);
     }
 
@@ -131,11 +130,11 @@ class PhoneCallResourceFT {
     @Test
     void searchesByPartialContactNameAndInclusiveCallDate() {
         Call match = create(Map.of("phoneNumber","611000001","contactName","Ana Prueba CRM",
-                "occurredAt","2026-01-20T00:00","reason","OTHER","summary","Consulta"));
+                "occurredAt","2026-01-20T00:00:00+01:00","reason","OTHER","summary","Consulta"));
         create(Map.of("phoneNumber","611000002","contactName","Ana Prueba CRM",
-                "occurredAt","2026-01-19T23:59","reason","OTHER","summary","Consulta"));
+                "occurredAt","2026-01-19T23:59:00+01:00","reason","OTHER","summary","Consulta"));
         create(Map.of("phoneNumber","611000003","contactName","Otro contacto",
-                "occurredAt","2026-01-21T09:00","reason","OTHER","summary","Consulta"));
+                "occurredAt","2026-01-21T09:00:00+01:00","reason","OTHER","summary","Consulta"));
         http.get().uri("/phone-calls?client=prueba&fromDate=2026-01-20").headers(h -> h.setBearerAuth("staff"))
                 .exchange().expectStatus().isOk().expectBody(Call[].class).value(calls ->
                         assertThat(calls).extracting(Call::id).containsExactly(match.id()));
@@ -178,6 +177,36 @@ class PhoneCallResourceFT {
             http.post().uri("/phone-calls").headers(h -> h.setBearerAuth("staff"))
                     .contentType(MediaType.APPLICATION_JSON).body(body).exchange().expectStatus().isBadRequest();
         }
+    }
+
+    @Test
+    void onlyAssigneeCanSeeAndResolvePendingFollowUp() {
+        given(decoder.decode("lawyer")).willReturn(Jwt.withTokenValue("lawyer").header("alg","RS256")
+                .subject("7").claim("roles","lawyer").build());
+        Call call = create(Map.of("phoneNumber","611000001","contactName","Nuevo","reason","OTHER","summary","Consulta",
+                "followUp",Map.of("task","Confirmar cita","assigneeMobile","7","followUpDate","2027-01-15")));
+        String resolve = "/phone-calls/" + call.id() + "/follow-up/resolve";
+        assertThat(pending("staff")).extracting(Call::id).doesNotContain(call.id());
+        http.put().uri(resolve).headers(h -> h.setBearerAuth("staff")).exchange().expectStatus().isNotFound();
+        assertThat(pending("lawyer")).extracting(Call::id).contains(call.id());
+        http.put().uri(resolve).headers(h -> h.setBearerAuth("lawyer")).exchange().expectStatus().isNoContent();
+        assertThat(followUps("lawyer", "?status=COMPLETED")).extracting(Call::id).contains(call.id());
+        assertThat(followUps("lawyer", "?status=ALL")).extracting(Call::id).contains(call.id());
+        assertThat(followUps("staff", "?status=ALL")).extracting(Call::id).doesNotContain(call.id());
+        Instant closed = reread(call).followUp().resolvedAt();
+        assertThat(closed).isNotNull();
+        assertThat(pending("lawyer")).extracting(Call::id).doesNotContain(call.id());
+        http.put().uri(resolve).headers(h -> h.setBearerAuth("lawyer")).exchange().expectStatus().isNoContent();
+        assertThat(reread(call).followUp().resolvedAt()).isEqualTo(closed);
+    }
+
+    private Call[] pending(String token) {
+        return followUps(token, "");
+    }
+
+    private Call[] followUps(String token, String query) {
+        return http.get().uri("/phone-calls/pending" + query).headers(h -> h.setBearerAuth(token)).exchange()
+                .expectStatus().isOk().expectBody(Call[].class).returnResult().getResponseBody();
     }
 
     private Call create(Map<String,?> input) {

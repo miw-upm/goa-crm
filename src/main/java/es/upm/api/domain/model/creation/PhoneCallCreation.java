@@ -9,12 +9,12 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 public record PhoneCallCreation(
         @NotBlank @Pattern(regexp = "(?:\\d{9}|\\+\\d{8,15})") String phoneNumber,
-        String contactName, UUID customerId, UUID engagementId, LocalDateTime occurredAt,
+        String contactName, UUID customerId, UUID engagementId, Instant occurredAt,
         CallDirection direction, @NotNull CallReason reason, @NotBlank String summary, String outcome,
         @Valid FollowUp followUp) {
     public record FollowUp(@NotBlank String task, @Pattern(regexp = Validations.MOBILE) String assigneeMobile,
