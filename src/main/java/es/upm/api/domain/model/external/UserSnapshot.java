@@ -1,10 +1,6 @@
 package es.upm.api.domain.model.external;
 
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
+import lombok.*;
 import java.util.UUID;
 
 @Builder
@@ -15,4 +11,9 @@ public class UserSnapshot {
     private UUID id;
     private String firstName;
     private String familyName;
+    private String mobile;
+
+    public String fullName() {
+        return familyName == null ? firstName : firstName + " " + familyName;
+    }
 }

@@ -1,0 +1,144 @@
+package es.upm.api.functionaltests;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.client.RestTestClient;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+
+import es.upm.api.domain.model.external.EngagementSnapshot;
+import es.upm.api.domain.model.external.UserSnapshot;
+import java.time.LocalDateTime;
+import java.util.UUID;
+import org.springframework.http.MediaType;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.BDDMockito.given;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureRestTestClient
+@ActiveProfiles("test")
+class PhoneCallResourceFT {
+    private static final String CUSTOMER = "00000000-0000-0000-0000-000000000001";
+    private static final String EMPLOYEE = "00000000-0000-0000-0000-000000000002";
+    private static final String LETTER = "00000000-0000-0000-0000-000000000003";
+    private static final String CUSTOMER_JSON = """
+            {"id":"%s","firstName":"Ana","mobile":"666123666","role":"CUSTOMER"}
+            """.formatted(CUSTOMER);
+    private record Call(UUID id, String contactName, UserSnapshot customer, EngagementSnapshot engagement,
+                        LocalDateTime occurredAt, UserSnapshot handledBy) {}
+    private static HttpServer peers;
+
+    @Autowired private RestTestClient http;
+    @MockitoBean private JwtDecoder decoder;
+
+    @DynamicPropertySource
+    static void clients(DynamicPropertyRegistry registry) throws IOException {
+        peers = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        peers.createContext("/", PhoneCallResourceFT::remote);
+        peers.start();
+        String url = "http://127.0.0.1:" + peers.getAddress().getPort();
+        registry.add("spring.cloud.openfeign.client.config.goa-user.url", () -> url);
+        registry.add("spring.cloud.openfeign.client.config.goa-engagement.url", () -> url);
+    }
+
+    private static void remote(HttpExchange exchange) throws IOException {
+        String path = exchange.getRequestURI().getPath();
+        String json = switch (path) {
+            case "/users" -> "[" + CUSTOMER_JSON + "]";
+            case "/users/" + CUSTOMER, "/users/666123666" -> CUSTOMER_JSON;
+            case "/users/6" -> """
+                    {"id":"%s","mobile":"6","firstName":"Operadora","role":"OPERATOR"}
+                    """.formatted(EMPLOYEE);
+            case "/engagement-letters" -> """
+                    [{"id":"%s","owner":{"id":"%s"},"legalProcedures":[{"title":"Herencia"}]},
+                     {"id":"%s","owner":{"id":"%s"},"legalProcedures":[{"title":"Otro asunto"}]}]
+                    """.formatted(LETTER, CUSTOMER, EMPLOYEE, EMPLOYEE);
+            default -> "";
+        };
+        byte[] body = json.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "application/json");
+        int status = "Bearer staff".equals(exchange.getRequestHeaders().getFirst("Authorization")) ? 200 : 401;
+        exchange.sendResponseHeaders(json.isEmpty() ? 404 : status, body.length);
+        try (var stream = exchange.getResponseBody()) {
+            stream.write(body);
+        }
+    }
+
+    @AfterAll
+    static void closePeers() {
+        peers.stop(0);
+    }
+
+    @BeforeEach
+    void employeeJwt() {
+        given(decoder.decode("staff")).willReturn(Jwt.withTokenValue("staff").header("alg","RS256")
+                .subject("6").claim("roles","operator").build());
+    }
+
+    @Test
+    void newContactIsStoredWithEmployeeAndCorrectedTime() {
+        Call saved = create(Map.of("phoneNumber","611000001","contactName","Nuevo contacto",
+                "occurredAt","2026-01-20T12:15","reason","PAID_CONSULTATION","summary","Solicita cita"));
+        Call read = reread(saved);
+        assertThat(read.contactName()).isEqualTo("Nuevo contacto");
+        assertThat(read.customer()).isNull();
+        assertThat(read.engagement()).isNull();
+        assertThat(read.occurredAt()).hasToString("2026-01-20T12:15");
+        assertThat(read.handledBy().getId()).hasToString(EMPLOYEE);
+    }
+
+    @Test
+    void existingCustomerIsFoundByFragmentAndLinkedToTheirOpenLetter() {
+        http.get().uri("/phone-calls/customers?mobile=23").headers(h -> h.setBearerAuth("staff"))
+                .exchange().expectStatus().isOk().expectBody().jsonPath("$[0].id").isEqualTo(CUSTOMER);
+        http.get().uri("/phone-calls/customers/" + CUSTOMER + "/engagements").headers(h -> h.setBearerAuth("staff"))
+                .exchange().expectStatus().isOk().expectBody().jsonPath("$[0].procedureTitles[0]").isEqualTo("Herencia")
+                .jsonPath("$[1]").doesNotExist();
+        Call read = reread(create(Map.of("phoneNumber","666123666","customerId",CUSTOMER,
+                "engagementId",LETTER,"reason","EXISTING_ENGAGEMENT","summary","Llama por la herencia")));
+        assertThat(read.customer().getId()).hasToString(CUSTOMER);
+        assertThat(read.engagement().getId()).hasToString(LETTER);
+        assertThat(read.engagement().getProcedureTitles()).containsExactly("Herencia");
+    }
+
+    @Test
+    void rejectsPartialMobileAndUnrelatedLetter() {
+        for (var body : List.of(
+                Map.of("phoneNumber","23","contactName","Nuevo","reason","OTHER","summary","Consulta"),
+                Map.of("phoneNumber","666123666","customerId",CUSTOMER,"engagementId",EMPLOYEE,
+                        "reason","OTHER","summary","Consulta"))) {
+            http.post().uri("/phone-calls").headers(h -> h.setBearerAuth("staff"))
+                    .contentType(MediaType.APPLICATION_JSON).body(body).exchange().expectStatus().isBadRequest();
+        }
+    }
+
+    private Call create(Map<String,String> input) {
+        return http.post().uri("/phone-calls").headers(h -> h.setBearerAuth("staff"))
+                .contentType(MediaType.APPLICATION_JSON).body(input).exchange().expectStatus().is2xxSuccessful()
+                .expectBody(Call.class).returnResult().getResponseBody();
+    }
+
+    private Call reread(Call saved) {
+        Call[] recent = http.get().uri("/phone-calls").headers(h -> h.setBearerAuth("staff")).exchange().expectStatus().isOk()
+                .expectBody(Call[].class).returnResult().getResponseBody();
+        return java.util.Arrays.stream(recent)
+                .filter(call -> saved.id().equals(call.id())).findFirst().orElseThrow();
+    }
+}

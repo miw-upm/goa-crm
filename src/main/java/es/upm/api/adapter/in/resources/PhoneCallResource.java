@@ -1,0 +1,45 @@
+package es.upm.api.adapter.in.resources;
+
+import es.upm.api.domain.model.PhoneCall;
+import es.upm.api.domain.model.creation.PhoneCallCreation;
+import es.upm.api.domain.model.external.EngagementSnapshot;
+import es.upm.api.domain.model.external.UserSnapshot;
+import es.upm.api.domain.services.PhoneCallService;
+import es.upm.miw.security.Security;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.security.Principal;
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping(PhoneCallResource.PHONE_CALLS)
+@PreAuthorize(Security.ADMIN_MANAGER_LAWYER_OPERATOR)
+@RequiredArgsConstructor
+public class PhoneCallResource {
+    public static final String PHONE_CALLS = "/phone-calls";
+    private final PhoneCallService service;
+
+    @PostMapping
+    public PhoneCall create(@Valid @RequestBody PhoneCallCreation input, Principal employee) {
+        return service.create(input, employee.getName());
+    }
+
+    @GetMapping
+    public List<PhoneCall> findRecent() {
+        return service.findRecent();
+    }
+
+    @GetMapping("/customers")
+    public List<UserSnapshot> customers(@RequestParam String mobile) {
+        return service.customers(mobile);
+    }
+
+    @GetMapping("/customers/{id}/engagements")
+    public List<EngagementSnapshot> openEngagements(@PathVariable UUID id) {
+        return service.openEngagements(id);
+    }
+}
