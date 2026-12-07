@@ -19,7 +19,7 @@ RUN --mount=type=secret,id=github_token,env=GITHUB_TOKEN --mount=type=cache,targ
 
 COPY src ./src
 RUN --mount=type=secret,id=github_token,env=GITHUB_TOKEN --mount=type=cache,target=/root/.m2/repository \
-    mvn -B -DskipTests package && cp target/*.jar /app/app.jar
+    mvn -B -DskipTests package
 
 # ==== Stage 2: runtime ====
 FROM eclipse-temurin:21-jre-alpine
