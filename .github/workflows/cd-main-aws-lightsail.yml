@@ -1,0 +1,104 @@
+name: CD
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  cd:
+    name: Build & Push GitHub Package & Deploy
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - name: ⬇️ Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: ☕ Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: ⚙️ Configure Maven settings for GitHub Packages
+        uses: s4u/maven-settings-action@v3.0.0
+        with:
+          servers: |
+            [{"id": "github", "username": "${{ github.actor }}", "password": "${{ secrets.GITHUB_TOKEN }}"}]
+
+      - name: 🏷️ Prepare container image metadata (repository in lowercase, artifact, version...)
+        run: |
+          echo "REPOSITORY=${GITHUB_REPOSITORY,,}" >> $GITHUB_ENV
+          echo "ARTIFACT=$(mvn help:evaluate -Dexpression=project.artifactId -q -DforceStdout)" >> $GITHUB_ENV          
+          echo "VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)" >> $GITHUB_ENV
+
+      - name: 📦 Login to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GHCR_PERSONAL_ACCESS_TOKEN }}
+
+      - name: 🐳 Build & Push Docker image
+        id: image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          secrets: github_token=${{ secrets.GITHUB_TOKEN }}
+          tags: |
+            ghcr.io/${{ env.REPOSITORY }}:${{ env.VERSION }}
+            ghcr.io/${{ env.REPOSITORY }}:latest
+
+      - name: 🚀 Deploy on AWS Lightsail
+        uses: appleboy/ssh-action@v1.2.1
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI_MAIN }}
+          API_CLIENT_ID: ${{ secrets.API_CLIENT_ID }}
+          API_CLIENT_SECRET: ${{ secrets.API_CLIENT_SECRET }}
+          GHCR_TOKEN: ${{ secrets.GHCR_PERSONAL_ACCESS_TOKEN }}
+        with:
+          envs: MONGODB_URI,API_CLIENT_ID,API_CLIENT_SECRET,GHCR_TOKEN
+          host: ${{ secrets.AWS_LIGHTSAIL_IP_MAIN }}
+          username: ${{ secrets.AWS_LIGHTSAIL_USER_MAIN }}
+          key: ${{ secrets.AWS_LIGHTSAIL_SSH_KEY_MAIN }}
+          script: |
+            set -e
+            printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+            
+            docker pull ghcr.io/${{ env.REPOSITORY }}@${{ steps.image.outputs.digest }}
+            docker rm -f ${{ env.ARTIFACT }} || true
+            docker run -d \
+              --name ${{ env.ARTIFACT }} \
+              --restart always \
+              --memory 512m \
+              --memory-swap 1024m \
+              --network goa \
+              -e SPRING_PROFILES_ACTIVE=prod \
+              -e MONGODB_URI \
+              -e BASE_URL="https://gestion.ocanabogados.es" \
+              -e API_CLIENT_ID \
+              -e API_CLIENT_SECRET \
+              ghcr.io/${{ env.REPOSITORY }}@${{ steps.image.outputs.digest }}
+            
+            echo "⏳ Esperando a que se levante"      
+            for i in $(seq 1 6); do  # 1 minutos
+              sleep 10
+              STATUS=$(docker inspect --format='{{.State.Health.Status}}' ${{ env.ARTIFACT }} 2>/dev/null)
+              echo "Intento $i: $STATUS"
+              [ "$STATUS" = "healthy" ] && break
+            done
+            
+            if [ "$STATUS" != "healthy" ]; then
+              echo "❌ Deploy fallido"
+              docker logs --tail 50 ${{ env.ARTIFACT }}
+              exit 1
+            fi
+            
+            echo "✅ Deploy exitoso"
+            docker image prune --filter "until=12h" -f

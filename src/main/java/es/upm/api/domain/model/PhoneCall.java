@@ -1,0 +1,49 @@
+package es.upm.api.domain.model;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import es.upm.api.domain.model.external.EngagementSnapshot;
+import es.upm.api.domain.model.external.UserSnapshot;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+@Builder
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class PhoneCall {
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private UUID id;
+
+    @Builder.Default
+    @NotNull
+    private LocalDateTime occurredAt = LocalDateTime.now();
+
+    @NotBlank
+    private String phoneNumber;
+
+    private String contactName;
+
+    @Builder.Default
+    @NotNull
+    private CallDirection direction = CallDirection.INCOMING;
+
+    private CallReason reason;
+
+    @NotBlank
+    private String summary;
+
+    private String outcome;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private UserSnapshot handledBy;
+
+    private UserSnapshot customer;
+    private EngagementSnapshot engagement;
+}
