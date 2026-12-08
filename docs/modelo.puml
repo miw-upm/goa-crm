@@ -1,0 +1,74 @@
+@startuml
+title goa-crm · Modelo de dominio
+
+package "domain.model" {
+    class PhoneCall {
+        -id : UUID
+        -occurredAt : Instant
+        -endedAt : Instant
+        -phoneNumber : String
+        -contactName : String
+        -direction : CallDirection
+        -reason : CallReason
+        -summary : String
+        -outcome : String [0..1]
+        +getDurationMinutes() : Long
+    }
+
+    class Task <<record>> {
+        -id : UUID
+        -type : String
+        -description : String
+        -priority : Priority = NORMAL
+        -createdAt : Instant
+        -reviewDate : LocalDate
+        -dueDate : LocalDate [0..1]
+        -resolvedAt : Instant [0..1]
+        +getDaysUntilReview() : Long
+    }
+
+}
+
+package "domain.model.external" {
+    class UserSnapshot {
+        -id : UUID
+        -firstName : String
+        -familyName : String
+        -mobile : String
+        -city : String
+        -role : String
+        -active : Boolean
+        --
+        +getCity() : String
+        +fullName() : String
+    }
+
+    class EngagementSnapshot {
+        -id : UUID
+        -procedureTitles : List<String>
+        --
+        +includes(customerId : UUID) : boolean
+        -setLegalProcedures(procedures : List<Procedure>) : void
+    }
+
+    class "EngagementSnapshot.Procedure" as Procedure <<record>> {
+        -title : String
+    }
+}
+
+
+PhoneCall "0..1" --> "0..1" Task : task
+PhoneCall --> "1" UserSnapshot : handledBy
+PhoneCall --> "0..1" UserSnapshot : customer
+PhoneCall --> "0..1" EngagementSnapshot : engagement
+
+Task --> "1" UserSnapshot : assignee
+Task --> "0..1" UserSnapshot : customer
+Task --> "0..1" EngagementSnapshot : engagement
+
+EngagementSnapshot --> "0..1" UserSnapshot : owner
+EngagementSnapshot --> "0..*" UserSnapshot : attachments
+EngagementSnapshot ..> Procedure : extrae los títulos
+
+
+@enduml

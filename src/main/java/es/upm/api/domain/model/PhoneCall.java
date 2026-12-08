@@ -1,6 +1,5 @@
 package es.upm.api.domain.model;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import es.upm.api.domain.model.external.EngagementSnapshot;
 import es.upm.api.domain.model.external.UserSnapshot;
 import jakarta.validation.constraints.NotBlank;
@@ -10,7 +9,9 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDateTime;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.UUID;
 
 @Builder
@@ -18,21 +19,22 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 public class PhoneCall {
-    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    public static final ZoneId OFFICE_ZONE = ZoneId.of("Europe/Madrid");
+
     private UUID id;
 
-    @Builder.Default
     @NotNull
-    private LocalDateTime occurredAt = LocalDateTime.now();
+    private Instant occurredAt;
+
+    private Instant endedAt;
 
     @NotBlank
     private String phoneNumber;
 
     private String contactName;
 
-    @Builder.Default
     @NotNull
-    private CallDirection direction = CallDirection.INCOMING;
+    private CallDirection direction;
 
     private CallReason reason;
 
@@ -40,10 +42,17 @@ public class PhoneCall {
     private String summary;
 
     private String outcome;
+    private Task task;
 
-    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private UserSnapshot handledBy;
 
     private UserSnapshot customer;
     private EngagementSnapshot engagement;
+
+    public Long getDurationMinutes() {
+        if (occurredAt == null || endedAt == null) {
+            return null;
+        }
+        return occurredAt.isAfter(endedAt) ? null : Duration.between(occurredAt, endedAt).toMinutes();
+    }
 }
