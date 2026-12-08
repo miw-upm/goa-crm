@@ -8,7 +8,7 @@ import java.util.UUID;
 import es.upm.api.domain.model.external.UserSnapshot;
 
 public interface PhoneCallGateway {
-    List<PhoneCall> findFollowUps(UUID employeeId, FollowUpStatus status);
+    List<PhoneCall> findFollowUps(UUID employeeId, FollowUpStatus status, String client);
     void reassign(UUID id, UserSnapshot assignee);
     void resolve(UUID callId, UUID employeeId);
     List<PhoneCall> recentForCustomer(UUID customerId);

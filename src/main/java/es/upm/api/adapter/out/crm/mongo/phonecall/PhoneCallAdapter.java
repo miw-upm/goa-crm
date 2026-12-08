@@ -44,9 +44,14 @@ public class PhoneCallAdapter implements PhoneCallGateway {
     }
 
     @Override
-    public List<PhoneCall> findFollowUps(UUID employeeId, FollowUpStatus status) {
+    public List<PhoneCall> findFollowUps(UUID employeeId, FollowUpStatus status, String client) {
         Criteria criteria = Criteria.where("followUp").ne(null);
         if (employeeId != null) criteria.and("followUp.assignee.id").is(employeeId);
+        if (StringUtils.hasText(client)) {
+            var words = java.util.Arrays.stream(client.trim().split("\\s+"))
+                    .map(word -> Criteria.where("contactName").regex(Pattern.quote(word), "i")).toList();
+            criteria.andOperator(words);
+        }
         switch (status) {
             case PENDING -> criteria.and("followUp.resolvedAt").is(null);
             case COMPLETED -> criteria.and("followUp.resolvedAt").ne(null);

@@ -33,6 +33,7 @@ public class PhoneCallEntity {
 
     public PhoneCallEntity(PhoneCall call) {
         BeanUtils.copyProperties(call, this, "id");
+        followUp = call.getTask() == null ? null : call.getTask().followUp();
         id = call.getId().toString();
     }
 
@@ -40,6 +41,7 @@ public class PhoneCallEntity {
         PhoneCall call = new PhoneCall();
         BeanUtils.copyProperties(this, call, "id");
         call.setId(UUID.fromString(id));
+        if (followUp != null) call.attachTask(followUp);
         return call;
     }
 }

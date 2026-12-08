@@ -42,12 +42,16 @@ public class PhoneCall {
     private String summary;
 
     private String outcome;
-    private FollowUp followUp;
+    private WorkTask task;
 
     private UserSnapshot handledBy;
 
     private UserSnapshot customer;
     private EngagementSnapshot engagement;
+
+    public void attachTask(FollowUp followUp) {
+        this.task = new WorkTask(id, "Llamada telefónica", null, null, endedAt, customer, engagement, followUp);
+    }
 
     public Long getDurationMinutes() {
         if (occurredAt == null || endedAt == null) {

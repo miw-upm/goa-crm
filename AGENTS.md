@@ -42,13 +42,13 @@ Cada paquete vacío contiene un `empty.txt`. Al añadir el primer fichero del pa
 
 ## Entrada HTTP
 
-`SystemResource` expone la información del servicio. Los recursos de llamadas, solicitudes de documentos y tareas delegan en los servicios de dominio. Los DTO específicos de HTTP se ubican en `adapter.in.resources.dtos` y la traducción de excepciones en `httperrors`. `ResourceServerConfig` configura la autenticación y los recursos declaran los roles con `@PreAuthorize`.
+`SystemResource` expone la información del servicio. Los recursos de llamadas, tareas y pendientes delegan en los servicios de dominio. Los DTO específicos de HTTP se ubican en `adapter.in.resources.dtos` y la traducción de excepciones en `httperrors`. `ResourceServerConfig` configura la autenticación y los recursos declaran los roles con `@PreAuthorize`.
 
 ## Dominio y puertos
 
 - `PhoneCallService` identifica al cliente por el móvil completo al registrar la llamada. Un contacto nuevo requiere nombre. La dirección y el instante de inicio llegan en el alta; el servidor registra el final y el empleado autenticado.
-- `DocumentRequestService` valida que la hoja de encargo esté abierta y corresponda al cliente. Las referencias externas se conservan como `UserSnapshot` y `EngagementSnapshot`.
-- Una llamada puede contener un `FollowUp`. Cada solicitud de documento contiene uno. `TaskService` reúne ambos orígenes para consultar, completar y reasignar pendientes. `FollowUpFactory` resuelve el responsable durante el alta y la reasignación.
+- `WorkTaskService` admite tareas sin hoja de encargo. Cuando se asocia una, valida que esté abierta y corresponda al cliente. Las referencias externas se conservan como `UserSnapshot` y `EngagementSnapshot`.
+- Una llamada puede contener una `WorkTask` de tipo «Llamada telefónica». Comparte el identificador, la fecha de registro, el cliente y la hoja de la llamada. Cada tarea contiene un `FollowUp`. `TaskService` reúne ambos orígenes para consultar, completar y reasignar pendientes. Se ordenan por prioridad y fecha de revisión. `FollowUpFactory` resuelve el responsable durante el alta y la reasignación.
 - Los servicios acceden al exterior mediante interfaces de `domain.ports.out`. Los criterios de búsqueda se nombran con el sufijo `FindCriteria`.
 - Las precondiciones se comprueban al inicio del método, en cuanto se dispone de los datos. Si fallan, se lanza la excepción y el flujo normal continúa fuera del bloque condicional.
 

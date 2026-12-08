@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import es.upm.api.domain.model.TaskRow;
-import es.upm.api.domain.model.DocumentRequest;
+import es.upm.api.domain.model.WorkTask;
 import java.time.Instant;
 import org.springframework.http.MediaType;
 
@@ -29,45 +29,45 @@ class TaskResourceFT extends CrmResourceTestSupport {
         assertThat(tasks("COMPLETED", "lawyer")).extracting(row -> row.origin().id()).contains(call.id());
         assertThat(tasks("ALL", "lawyer")).extracting(row -> row.origin().id()).contains(call.id());
         assertThat(tasks("ALL", "staff")).extracting(row -> row.origin().id()).doesNotContain(call.id());
-        Instant closed = reread(call).followUp().resolvedAt();
+        Instant closed = reread(call).task().followUp().resolvedAt();
         assertThat(closed).isNotNull();
         assertThat(tasks("PENDING", "lawyer")).extracting(row -> row.origin().id()).doesNotContain(call.id());
         http.put().uri(resolve).headers(h -> h.setBearerAuth("lawyer")).exchange().expectStatus().isNoContent();
-        assertThat(reread(call).followUp().resolvedAt()).isEqualTo(closed);
+        assertThat(reread(call).task().followUp().resolvedAt()).isEqualTo(closed);
     }
 
     @Test
-    void documentRequestAndPhoneCallAppearInTheSameTaskList() {
+    void workTaskAndPhoneCallAppearInTheSameTaskList() {
         Call call = create(Map.of("phoneNumber","611000001","contactName","Nuevo","reason","OTHER","summary","Consulta",
                 "direction","OUTGOING","followUp", Map.of("task","Llamar de nuevo","followUpDate","2027-01-16")));
         Map<String, Object> input = new java.util.HashMap<>(Map.of("customerId", CUSTOMER, "engagementId", LETTER,
-                "documentName", "Nota simple", "requestedFrom", "Registro de la Propiedad",
+                "type", "Documento",
                 "followUp", Map.of("task", "Reclamar nota simple", "followUpDate", "2027-01-15")));
-        var request = http.post().uri("/document-requests").headers(h -> h.setBearerAuth("staff"))
+        var request = http.post().uri("/work-tasks").headers(h -> h.setBearerAuth("staff"))
                 .contentType(MediaType.APPLICATION_JSON).body(input).exchange().expectStatus().is2xxSuccessful()
-                .expectBody(DocumentRequest.class).returnResult().getResponseBody();
+                .expectBody(WorkTask.class).returnResult().getResponseBody();
         assertThat(request.customer().getId()).hasToString(CUSTOMER);
         assertThat(request.engagement().getId()).hasToString(LETTER);
-        assertThat(request.requestedAt()).isNotNull();
+        assertThat(request.createdAt()).isNotNull();
 
         TaskRow[] rows = tasks("PENDING", "staff");
         assertThat(rows).filteredOn(row -> row.origin().id().equals(call.id()) || row.origin().id().equals(request.id()))
-                .extracting(row -> row.origin().title()).containsExactly("Petición de documento oficial", "Llamada saliente");
+                .extracting(row -> row.origin().title()).containsExactly("Documento", "Llamada telefónica");
         http.get().uri("/phone-calls/" + call.id()).headers(h -> h.setBearerAuth("staff")).exchange()
                 .expectStatus().isOk().expectBody().jsonPath("$.summary").isEqualTo("Consulta");
-        String complete = "/tasks/DOCUMENT_REQUEST/" + request.id() + "/complete";
+        String complete = "/tasks/WORK_TASK/" + request.id() + "/complete";
         given(decoder.decode("lawyer")).willReturn(Jwt.withTokenValue("lawyer").header("alg","RS256")
                 .subject("7").claim("roles","lawyer").build());
         assertThat(tasks("ALL","lawyer")).noneMatch(row -> row.origin().id().equals(request.id()));
         http.put().uri(complete).headers(h -> h.setBearerAuth("lawyer")).exchange().expectStatus().isNotFound();
         http.put().uri(complete).headers(h -> h.setBearerAuth("staff")).exchange().expectStatus().isNoContent();
-        var received = http.get().uri("/document-requests/" + request.id()).headers(h -> h.setBearerAuth("staff")).exchange()
-                .expectStatus().isOk().expectBody(DocumentRequest.class).returnResult().getResponseBody();
+        var received = http.get().uri("/work-tasks/" + request.id()).headers(h -> h.setBearerAuth("staff")).exchange()
+                .expectStatus().isOk().expectBody(WorkTask.class).returnResult().getResponseBody();
         assertThat(received.followUp().resolvedAt()).isNotNull();
         assertThat(tasks("PENDING","staff")).noneMatch(row -> row.origin().id().equals(request.id()));
         assertThat(tasks("COMPLETED","staff")).anyMatch(row -> row.origin().id().equals(request.id()));
-        http.get().uri("/document-requests?status=COMPLETED").headers(h -> h.setBearerAuth("staff"))
-                .exchange().expectStatus().isOk().expectBody().jsonPath("$[0].receivedAt").isNotEmpty();
+        http.get().uri("/work-tasks?status=COMPLETED").headers(h -> h.setBearerAuth("staff"))
+                .exchange().expectStatus().isOk().expectBody().jsonPath("$[0].followUp.resolvedAt").isNotEmpty();
     }
 
     @Test
@@ -99,15 +99,15 @@ class TaskResourceFT extends CrmResourceTestSupport {
         var followUp = Map.of("task", "Confirmar", "followUpDate", "2027-01-15");
         Call call = create(Map.of("phoneNumber","611000001","contactName","Ana","reason","OTHER",
                 "summary","Consulta","followUp", followUp));
-        var document = http.post().uri("/document-requests").headers(h -> h.setBearerAuth("staff"))
+        var document = http.post().uri("/work-tasks").headers(h -> h.setBearerAuth("staff"))
                 .contentType(MediaType.APPLICATION_JSON).body(Map.of("customerId", CUSTOMER, "engagementId", LETTER,
-                        "documentName", "Certificado", "requestedFrom", "Registro", "followUp", followUp))
-                .exchange().expectStatus().is2xxSuccessful().expectBody(DocumentRequest.class).returnResult().getResponseBody();
+                        "type", "Documento", "followUp", followUp))
+                .exchange().expectStatus().is2xxSuccessful().expectBody(WorkTask.class).returnResult().getResponseBody();
         for (String token : List.of("admin", "manager", "lawyer")) {
             given(decoder.decode(token)).willReturn(Jwt.withTokenValue(token).header("alg","RS256")
                     .subject(token.equals("lawyer") ? "7" : "6").claim("roles",token).build());
         }
-        for (var entry : Map.of("PHONE_CALL", call.id(), "DOCUMENT_REQUEST", document.id()).entrySet()) {
+        for (var entry : Map.of("PHONE_CALL", call.id(), "WORK_TASK", document.id()).entrySet()) {
             String origin = entry.getKey() + "/" + entry.getValue();
             String path = "/tasks/team/" + origin + "/assignee?assigneeMobile=";
             for (String token : List.of("staff", "lawyer")) {

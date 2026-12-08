@@ -15,7 +15,7 @@ public class FollowUpFactory {
 
     public FollowUp create(FollowUpCreation followUp, UserSnapshot employee) {
         UserSnapshot assignee = resolveAssignee(followUp.assigneeMobile(), employee);
-        return new FollowUp(followUp.task().trim(), assignee, followUp.followUpDate(), followUp.dueDate(), null);
+        return new FollowUp(followUp.task().trim(), assignee, followUp.followUpDate(), followUp.dueDate(), null, followUp.priority());
     }
 
     public UserSnapshot resolveAssignee(String mobile, UserSnapshot employee) {

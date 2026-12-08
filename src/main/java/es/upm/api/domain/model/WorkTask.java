@@ -5,9 +5,7 @@ import es.upm.api.domain.model.external.UserSnapshot;
 import java.time.Instant;
 import java.util.UUID;
 
-public record DocumentRequest(UUID id, String documentName, String requestedFrom, Instant requestedAt,
+public record WorkTask(UUID id, String type, String documentName, String requestedFrom, Instant createdAt,
                               UserSnapshot customer, EngagementSnapshot engagement, FollowUp followUp) {
-    public Instant getReceivedAt() {
-        return followUp.resolvedAt();
-    }
+
 }

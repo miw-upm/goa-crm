@@ -35,6 +35,7 @@ class PhoneCallResourceFT extends CrmResourceTestSupport {
         assertThat(read.durationMinutes()).isEqualTo(java.time.Duration.between(
                 Instant.parse("2026-01-20T11:15:00Z"), read.endedAt()).toMinutes());
         assertThat(read.contactName()).isEqualTo("Nuevo contacto");
+        assertThat(read.task()).isNull();
         assertThat(read.customer()).isNull();
         assertThat(read.engagement()).isNull();
         assertThat(read.occurredAt()).isEqualTo(Instant.parse("2026-01-20T11:15:00Z"));
@@ -88,10 +89,12 @@ class PhoneCallResourceFT extends CrmResourceTestSupport {
             }
             Call call = reread(create(Map.of("phoneNumber","611000001","contactName","Nuevo","reason","OTHER",
                     "summary","Solicita cita","followUp", followUp)));
-            assertThat(call.followUp().task()).isEqualTo("Confirmar cita");
-            assertThat(call.followUp().assignee().getMobile()).isEqualTo(mobile);
-            assertThat(call.followUp().followUpDate()).hasToString("2027-01-15");
-            assertThat(call.followUp().dueDate()).isEqualTo(mobile.equals("7") ? java.time.LocalDate.of(2027, 1, 17) : null);
+            assertThat(call.task().type()).isEqualTo("Llamada telefónica");
+            assertThat(call.task().createdAt()).isEqualTo(call.endedAt());
+            assertThat(call.task().followUp().task()).isEqualTo("Confirmar cita");
+            assertThat(call.task().followUp().assignee().getMobile()).isEqualTo(mobile);
+            assertThat(call.task().followUp().followUpDate()).hasToString("2027-01-15");
+            assertThat(call.task().followUp().dueDate()).isEqualTo(mobile.equals("7") ? java.time.LocalDate.of(2027, 1, 17) : null);
         }
     }
 

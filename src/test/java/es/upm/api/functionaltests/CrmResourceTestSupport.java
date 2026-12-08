@@ -22,7 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
-import es.upm.api.domain.model.FollowUp;
+import es.upm.api.domain.model.WorkTask;
 import es.upm.api.domain.model.TaskRow;
 import es.upm.api.domain.model.external.EngagementSnapshot;
 import es.upm.api.domain.model.external.UserSnapshot;
@@ -44,7 +44,7 @@ abstract class CrmResourceTestSupport {
             {"id":"%s","firstName":"Ana","mobile":"666123666","role":"CUSTOMER","city":"Alcalá de Henares"}
             """.formatted(CUSTOMER);
     record Call(UUID id, String contactName, UserSnapshot customer, EngagementSnapshot engagement,
-                        Instant occurredAt, Instant endedAt, Long durationMinutes, UserSnapshot handledBy, FollowUp followUp) {}
+                        Instant occurredAt, Instant endedAt, Long durationMinutes, UserSnapshot handledBy, WorkTask task) {}
     private static HttpServer peers;
 
     @Autowired RestTestClient http;

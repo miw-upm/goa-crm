@@ -53,8 +53,10 @@ public class PhoneCallService {
                 .reason(input.reason()).summary(input.summary().trim()).outcome(input.outcome())
                 .contactName(customer == null ? input.contactName().trim() : customer.fullName())
                 .handledBy(employee).customer(customer).engagement(engagement)
-                .followUp(input.followUp() == null ? null : followUps.create(input.followUp(), employee))
                 .build();
+        if (input.followUp() != null) {
+            call.attachTask(followUps.create(input.followUp(), employee));
+        }
         return calls.create(call);
     }
 

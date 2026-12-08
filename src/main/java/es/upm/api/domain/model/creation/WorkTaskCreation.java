@@ -5,6 +5,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
 
-public record DocumentRequestCreation(@NotNull UUID customerId, @NotNull UUID engagementId,
-                                      @NotBlank String documentName, @NotBlank String requestedFrom,
+public record WorkTaskCreation(UUID customerId, UUID engagementId,
+                                      @NotBlank String type,
                                       @NotNull @Valid FollowUpCreation followUp) {}

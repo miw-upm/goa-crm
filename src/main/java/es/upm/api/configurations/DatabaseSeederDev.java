@@ -1,10 +1,11 @@
 package es.upm.api.configurations;
 
-import es.upm.api.adapter.out.crm.mongo.documentrequest.DocumentRequestEntity;
+import es.upm.api.adapter.out.crm.mongo.worktask.WorkTaskEntity;
 import es.upm.api.adapter.out.crm.mongo.phonecall.PhoneCallEntity;
 import es.upm.api.domain.model.CallDirection;
 import es.upm.api.domain.model.CallReason;
 import es.upm.api.domain.model.FollowUp;
+import es.upm.api.domain.model.Priority;
 import es.upm.api.domain.model.PhoneCall;
 import es.upm.api.domain.model.external.EngagementSnapshot;
 import es.upm.api.domain.model.external.UserSnapshot;
@@ -32,9 +33,9 @@ public class DatabaseSeederDev {
     @PostConstruct
     public void deleteAllAndInitializeAndSeedDataBase() {
         this.mongo.remove(new Query(), PhoneCallEntity.class);
-        this.mongo.remove(new Query(), DocumentRequestEntity.class);
+        this.mongo.remove(new Query(), WorkTaskEntity.class);
         this.seedDataBaseJava();
-        log.info("Datos de ejemplo del CRM cargados: 2 llamadas y 2 solicitudes de documentos");
+        log.info("Datos de ejemplo del CRM cargados: 2 llamadas y 2 tareas");
     }
 
     private void seedDataBaseJava() {
@@ -50,13 +51,14 @@ public class DatabaseSeederDev {
         LocalDate today = now.atZone(PhoneCall.OFFICE_ZONE).toLocalDate();
         Instant yesterday = now.minus(1, ChronoUnit.DAYS);
 
-        this.mongo.insert(new PhoneCallEntity(PhoneCall.builder()
+        PhoneCall incoming = PhoneCall.builder()
                 .id(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0000"))
                 .direction(CallDirection.INCOMING).occurredAt(now.minus(5, ChronoUnit.MINUTES)).endedAt(now)
                 .contactName("Ana Martín").phoneNumber("699000001").handledBy(operator)
                 .reason(CallReason.POTENTIAL_ENGAGEMENT).summary("Solicita una primera cita de consulta.")
-                .followUp(new FollowUp("Confirmar la cita", admin6, today, today.plusDays(2), null))
-                .build()));
+                .build();
+        incoming.attachTask(new FollowUp("Confirmar la cita", admin6, today, today.plusDays(2), null, Priority.NORMAL));
+        this.mongo.insert(new PhoneCallEntity(incoming));
         this.mongo.insert(new PhoneCallEntity(PhoneCall.builder()
                 .id(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0001"))
                 .direction(CallDirection.INCOMING).occurredAt(yesterday.minus(8, ChronoUnit.MINUTES)).endedAt(yesterday)
@@ -65,11 +67,11 @@ public class DatabaseSeederDev {
                 .summary("Pregunta por la documentación de la herencia.")
                 .outcome("Se le informa del estado de la solicitud.").build()));
 
-        this.mongo.insert(new DocumentRequestEntity("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0002",
-                "Nota simple", "Registro de la Propiedad", yesterday, customer, engagement,
-                new FollowUp("Comprobar la recepción de la nota simple", admin6, today, today.plusDays(5), null)));
-        this.mongo.insert(new DocumentRequestEntity("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0003",
-                "Copia autorizada del testamento", "Notaría", now.minus(3, ChronoUnit.DAYS), customer, engagement,
-                new FollowUp("Recoger la copia del testamento", operator, today.minusDays(1), null, yesterday)));
+        this.mongo.insert(new WorkTaskEntity("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0002",
+                "Documento", "Nota simple", "Registro de la Propiedad", yesterday, customer, engagement,
+                new FollowUp("Comprobar la recepción de la nota simple", admin6, today, today.plusDays(5), null, Priority.HIGH)));
+        this.mongo.insert(new WorkTaskEntity("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0003",
+                "Documento", "Copia autorizada del testamento", "Notaría", now.minus(3, ChronoUnit.DAYS), customer, engagement,
+                new FollowUp("Recoger la copia del testamento", operator, today.minusDays(1), null, yesterday, Priority.LOW)));
     }
 }

@@ -1,12 +1,11 @@
-package es.upm.api.adapter.out.crm.mongo.documentrequest;
+package es.upm.api.adapter.out.crm.mongo.worktask;
 
 import es.upm.api.adapter.out.crm.mongo.FollowUpUpdates;
-import es.upm.api.domain.model.DocumentRequest;
+import es.upm.api.domain.model.WorkTask;
 import es.upm.api.domain.model.FollowUpStatus;
-import es.upm.api.domain.ports.out.crm.DocumentRequestGateway;
+import es.upm.api.domain.ports.out.crm.WorkTaskGateway;
 import es.upm.miw.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.*;
 import org.springframework.stereotype.Repository;
@@ -18,21 +17,21 @@ import java.util.regex.Pattern;
 
 @Repository
 @RequiredArgsConstructor
-public class DocumentRequestAdapter implements DocumentRequestGateway {
+public class WorkTaskAdapter implements WorkTaskGateway {
     private final FollowUpUpdates followUps;
     private final MongoTemplate mongo;
 
-    public DocumentRequest create(DocumentRequest request) {
-        return mongo.insert(DocumentRequestEntity.from(request)).toDomain();
+    public WorkTask create(WorkTask request) {
+        return mongo.insert(WorkTaskEntity.from(request)).toDomain();
     }
 
-    public DocumentRequest read(UUID id) {
-        var entity = mongo.findById(id.toString(), DocumentRequestEntity.class);
-        if (entity == null) throw new NotFoundException("Solicitud de documento no encontrada.");
+    public WorkTask read(UUID id) {
+        var entity = mongo.findById(id.toString(), WorkTaskEntity.class);
+        if (entity == null) throw new NotFoundException("Tarea no encontrada.");
         return entity.toDomain();
     }
 
-    public List<DocumentRequest> find(FollowUpStatus status, UUID assigneeId, String client) {
+    public List<WorkTask> find(FollowUpStatus status, UUID assigneeId, String client) {
         Query query = new Query();
         if (assigneeId != null) query.addCriteria(Criteria.where("followUp.assignee.id").is(assigneeId));
         if (client != null && !client.isBlank()) {
@@ -48,16 +47,15 @@ public class DocumentRequestAdapter implements DocumentRequestGateway {
             case COMPLETED -> query.addCriteria(Criteria.where("followUp.resolvedAt").ne(null));
             case ALL -> { }
         }
-        query.with(Sort.by("followUp.followUpDate", "id"));
-        return mongo.find(query, DocumentRequestEntity.class).stream().map(DocumentRequestEntity::toDomain).toList();
+        return mongo.find(query, WorkTaskEntity.class).stream().map(WorkTaskEntity::toDomain).toList();
     }
 
     @Override
     public void reassign(UUID id, UserSnapshot assignee) {
-        followUps.reassign(DocumentRequestEntity.class, id, assignee);
+        followUps.reassign(WorkTaskEntity.class, id, assignee);
     }
 
-    public void receive(UUID id, UUID assigneeId) {
-        followUps.complete(DocumentRequestEntity.class, id, assigneeId, "Solicitud no asignada a este empleado.");
+    public void complete(UUID id, UUID assigneeId) {
+        followUps.complete(WorkTaskEntity.class, id, assigneeId, "Tarea no asignada a este empleado.");
     }
 }
