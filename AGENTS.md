@@ -47,14 +47,13 @@ Cada paquete vacío contiene un `empty.txt`. Al añadir el primer fichero del pa
 ## Dominio y puertos
 
 - `PhoneCallService` identifica al cliente por el móvil completo al registrar la llamada. Un contacto nuevo requiere nombre. La dirección y el instante de inicio llegan en el alta; el servidor registra el final y el empleado autenticado.
-- `WorkTaskService` admite tareas sin hoja de encargo. Cuando se asocia una, valida que esté abierta y corresponda al cliente. Las referencias externas se conservan como `UserSnapshot` y `EngagementSnapshot`.
-- Una llamada puede contener una `WorkTask` de tipo «Llamada telefónica». Comparte el identificador, la fecha de registro, el cliente y la hoja de la llamada. Cada tarea contiene un `FollowUp`. `TaskService` reúne ambos orígenes para consultar, completar y reasignar pendientes. Se ordenan por prioridad y fecha de revisión. `FollowUpFactory` resuelve el responsable durante el alta y la reasignación.
+- `Task` contiene tipo, descripción, prioridad, responsable, fechas y referencias opcionales de cliente y encargo. Puede crearse directamente o pertenecer por composición a una llamada. `TaskFactory` construye ambas. `TaskService` valida el encargo y reúne los dos orígenes para listar, reasignar y completar tareas.
 - Los servicios acceden al exterior mediante interfaces de `domain.ports.out`. Los criterios de búsqueda se nombran con el sufijo `FindCriteria`.
 - Las precondiciones se comprueban al inicio del método, en cuanto se dispone de los datos. Si fallan, se lanza la excepción y el flujo normal continúa fuera del bloque condicional.
 
 ## Adaptadores de salida
 
-- `crm/mongo` agrupa los adaptadores y entidades de cada agregado. Los identificadores son `UUID` en el dominio y `String` en MongoDB. `FollowUpUpdates` aplica el cierre y la reasignación directamente al seguimiento embebido mediante actualizaciones condicionales.
+- `crm/mongo` agrupa los adaptadores y entidades de cada agregado. Los identificadores son `UUID` en el dominio y `String` en MongoDB. `TaskUpdates` aplica el cierre y la reasignación directamente al seguimiento embebido mediante actualizaciones condicionales.
 - `user/feign` consulta clientes y empleados. `engagement/feign` consulta las hojas de encargo abiertas.
 
 ## Pruebas

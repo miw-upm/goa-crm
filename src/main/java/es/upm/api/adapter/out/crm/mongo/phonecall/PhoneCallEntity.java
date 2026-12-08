@@ -26,14 +26,13 @@ public class PhoneCallEntity {
     private CallReason reason;
     private String summary;
     private String outcome;
-    private FollowUp followUp;
+    private Task task;
     private UserSnapshot handledBy;
     private UserSnapshot customer;
     private EngagementSnapshot engagement;
 
     public PhoneCallEntity(PhoneCall call) {
         BeanUtils.copyProperties(call, this, "id");
-        followUp = call.getTask() == null ? null : call.getTask().followUp();
         id = call.getId().toString();
     }
 
@@ -41,7 +40,6 @@ public class PhoneCallEntity {
         PhoneCall call = new PhoneCall();
         BeanUtils.copyProperties(this, call, "id");
         call.setId(UUID.fromString(id));
-        if (followUp != null) call.attachTask(followUp);
         return call;
     }
 }

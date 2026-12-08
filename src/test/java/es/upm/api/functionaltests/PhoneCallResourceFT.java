@@ -82,30 +82,30 @@ class PhoneCallResourceFT extends CrmResourceTestSupport {
     @Test
     void assignsFollowUpToEmployeeWhenRegisteringCall() {
         for (String mobile : List.of("6", "7")) {
-            Map<String, String> followUp = new java.util.HashMap<>(Map.of("task", " Confirmar cita ", "followUpDate", "2027-01-15"));
+            Map<String, String> followUp = new java.util.HashMap<>(Map.of("description", " Confirmar cita ", "reviewDate", "2027-01-15"));
             if (mobile.equals("7")) {
                 followUp.put("assigneeMobile", mobile);
                 followUp.put("dueDate", "2027-01-17");
             }
             Call call = reread(create(Map.of("phoneNumber","611000001","contactName","Nuevo","reason","OTHER",
-                    "summary","Solicita cita","followUp", followUp)));
+                    "summary","Solicita cita","task", followUp)));
             assertThat(call.task().type()).isEqualTo("Llamada telefónica");
             assertThat(call.task().createdAt()).isEqualTo(call.endedAt());
-            assertThat(call.task().followUp().task()).isEqualTo("Confirmar cita");
-            assertThat(call.task().followUp().assignee().getMobile()).isEqualTo(mobile);
-            assertThat(call.task().followUp().followUpDate()).hasToString("2027-01-15");
-            assertThat(call.task().followUp().dueDate()).isEqualTo(mobile.equals("7") ? java.time.LocalDate.of(2027, 1, 17) : null);
+            assertThat(call.task().description()).isEqualTo("Confirmar cita");
+            assertThat(call.task().assignee().getMobile()).isEqualTo(mobile);
+            assertThat(call.task().reviewDate()).hasToString("2027-01-15");
+            assertThat(call.task().dueDate()).isEqualTo(mobile.equals("7") ? java.time.LocalDate.of(2027, 1, 17) : null);
         }
     }
 
     @Test
     void rejectsIncompleteFollowUpAndCustomerAsAssignee() {
-        for (var followUp : List.of(Map.of("task","Confirmar cita"), Map.of("task"," ", "followUpDate","2027-01-15"),
-                Map.of("task","Confirmar cita","followUpDate","2027-01-15","dueDate","2027-01-14"),
-                Map.of("task","Confirmar cita","assigneeMobile","666123666","followUpDate","2027-01-15"))) {
+        for (var followUp : List.of(Map.of("description","Confirmar cita"), Map.of("description"," ", "reviewDate","2027-01-15"),
+                Map.of("description","Confirmar cita","reviewDate","2027-01-15","dueDate","2027-01-14"),
+                Map.of("description","Confirmar cita","assigneeMobile","666123666","reviewDate","2027-01-15"))) {
             http.post().uri("/phone-calls").headers(h -> h.setBearerAuth("staff"))
                     .contentType(MediaType.APPLICATION_JSON).body(callInput(Map.of("phoneNumber","611000001","contactName","Nuevo",
-                            "reason","OTHER","summary","Solicita cita","followUp",followUp)))
+                            "reason","OTHER","summary","Solicita cita","task",followUp)))
                     .exchange().expectStatus().isBadRequest();
         }
     }

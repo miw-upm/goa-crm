@@ -1,5 +1,5 @@
 package es.upm.api.domain.model;
 
-public enum FollowUpStatus {
+public enum TaskStatus {
     ALL, PENDING, COMPLETED
 }

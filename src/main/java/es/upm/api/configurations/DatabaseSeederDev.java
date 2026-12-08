@@ -1,10 +1,10 @@
 package es.upm.api.configurations;
 
-import es.upm.api.adapter.out.crm.mongo.worktask.WorkTaskEntity;
+import es.upm.api.adapter.out.crm.mongo.worktask.TaskEntity;
 import es.upm.api.adapter.out.crm.mongo.phonecall.PhoneCallEntity;
 import es.upm.api.domain.model.CallDirection;
 import es.upm.api.domain.model.CallReason;
-import es.upm.api.domain.model.FollowUp;
+import es.upm.api.domain.model.Task;
 import es.upm.api.domain.model.Priority;
 import es.upm.api.domain.model.PhoneCall;
 import es.upm.api.domain.model.external.EngagementSnapshot;
@@ -33,7 +33,7 @@ public class DatabaseSeederDev {
     @PostConstruct
     public void deleteAllAndInitializeAndSeedDataBase() {
         this.mongo.remove(new Query(), PhoneCallEntity.class);
-        this.mongo.remove(new Query(), WorkTaskEntity.class);
+        this.mongo.remove(new Query(), TaskEntity.class);
         this.seedDataBaseJava();
         log.info("Datos de ejemplo del CRM cargados: 2 llamadas y 2 tareas");
     }
@@ -57,7 +57,8 @@ public class DatabaseSeederDev {
                 .contactName("Ana Martín").phoneNumber("699000001").handledBy(operator)
                 .reason(CallReason.POTENTIAL_ENGAGEMENT).summary("Solicita una primera cita de consulta.")
                 .build();
-        incoming.attachTask(new FollowUp("Confirmar la cita", admin6, today, today.plusDays(2), null, Priority.NORMAL));
+        incoming.setTask(new Task(UUID.randomUUID(), "Llamada telefónica", "Confirmar la cita", Priority.NORMAL,
+                admin6, now, today, today.plusDays(2), null, null, null));
         this.mongo.insert(new PhoneCallEntity(incoming));
         this.mongo.insert(new PhoneCallEntity(PhoneCall.builder()
                 .id(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0001"))
@@ -67,11 +68,11 @@ public class DatabaseSeederDev {
                 .summary("Pregunta por la documentación de la herencia.")
                 .outcome("Se le informa del estado de la solicitud.").build()));
 
-        this.mongo.insert(new WorkTaskEntity("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0002",
-                "Documento", "Nota simple", "Registro de la Propiedad", yesterday, customer, engagement,
-                new FollowUp("Comprobar la recepción de la nota simple", admin6, today, today.plusDays(5), null, Priority.HIGH)));
-        this.mongo.insert(new WorkTaskEntity("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0003",
-                "Documento", "Copia autorizada del testamento", "Notaría", now.minus(3, ChronoUnit.DAYS), customer, engagement,
-                new FollowUp("Recoger la copia del testamento", operator, today.minusDays(1), null, yesterday, Priority.LOW)));
+        this.mongo.insert(new TaskEntity(new Task(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0002"),
+                "Documento", "Comprobar la recepción de la nota simple", Priority.HIGH, admin6,
+                yesterday, today, today.plusDays(5), null, customer, engagement)));
+        this.mongo.insert(new TaskEntity(new Task(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0003"),
+                "Documento", "Recoger la copia del testamento", Priority.LOW, operator,
+                now.minus(3, ChronoUnit.DAYS), today.minusDays(1), null, yesterday, customer, engagement)));
     }
 }

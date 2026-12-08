@@ -20,7 +20,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class PhoneCallService {
-    private final FollowUpFactory followUps;
+    private final TaskFactory taskFactory;
     private final PhoneCallGateway calls;
     private final UserFinder users;
     private final EngagementFinder engagements;
@@ -37,8 +37,8 @@ public class PhoneCallService {
     }
 
     public PhoneCall create(PhoneCallCreation input, String employeeMobile) {
-        if (input.followUp() != null) {
-            input.followUp().validateDates();
+        if (input.task() != null) {
+            input.task().validateDates();
         }
         Instant endedAt = Instant.ofEpochMilli(System.currentTimeMillis());
         UserSnapshot customer = users.customerByMobile(input.phoneNumber()).orElse(null);
@@ -54,8 +54,8 @@ public class PhoneCallService {
                 .contactName(customer == null ? input.contactName().trim() : customer.fullName())
                 .handledBy(employee).customer(customer).engagement(engagement)
                 .build();
-        if (input.followUp() != null) {
-            call.attachTask(followUps.create(input.followUp(), employee));
+        if (input.task() != null) {
+            call.setTask(taskFactory.create(input.task(), "Llamada telefónica", employee, endedAt, customer, engagement));
         }
         return calls.create(call);
     }

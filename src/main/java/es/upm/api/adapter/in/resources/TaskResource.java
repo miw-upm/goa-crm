@@ -19,13 +19,13 @@ public class TaskResource {
     private final TaskService service;
 
     @GetMapping
-    public List<TaskRow> find(Principal employee, @RequestParam(defaultValue = "PENDING") FollowUpStatus status) {
+    public List<TaskRow> find(Principal employee, @RequestParam(defaultValue = "PENDING") TaskStatus status) {
         return service.find(employee.getName(), status);
     }
 
     @GetMapping("/team")
     @PreAuthorize(Security.ADMIN_MANAGER)
-    public List<TaskRow> team(@RequestParam(defaultValue = "PENDING") FollowUpStatus status,
+    public List<TaskRow> team(@RequestParam(defaultValue = "PENDING") TaskStatus status,
                               @RequestParam(required = false) UUID employeeId) {
         return service.findByAssignee(employeeId, status);
     }

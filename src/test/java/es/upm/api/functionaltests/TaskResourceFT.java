@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import es.upm.api.domain.model.TaskRow;
-import es.upm.api.domain.model.WorkTask;
+import es.upm.api.domain.model.Task;
 import java.time.Instant;
 import org.springframework.http.MediaType;
 
@@ -20,7 +20,7 @@ class TaskResourceFT extends CrmResourceTestSupport {
         given(decoder.decode("lawyer")).willReturn(Jwt.withTokenValue("lawyer").header("alg","RS256")
                 .subject("7").claim("roles","lawyer").build());
         Call call = create(Map.of("phoneNumber","611000001","contactName","Nuevo","reason","OTHER","summary","Consulta",
-                "followUp",Map.of("task","Confirmar cita","assigneeMobile","7","followUpDate","2027-01-15")));
+                "task",Map.of("description","Confirmar cita","assigneeMobile","7","reviewDate","2027-01-15")));
         String resolve = "/tasks/PHONE_CALL/" + call.id() + "/complete";
         assertThat(tasks("PENDING", "staff")).extracting(row -> row.origin().id()).doesNotContain(call.id());
         http.put().uri(resolve).headers(h -> h.setBearerAuth("staff")).exchange().expectStatus().isNotFound();
@@ -29,23 +29,22 @@ class TaskResourceFT extends CrmResourceTestSupport {
         assertThat(tasks("COMPLETED", "lawyer")).extracting(row -> row.origin().id()).contains(call.id());
         assertThat(tasks("ALL", "lawyer")).extracting(row -> row.origin().id()).contains(call.id());
         assertThat(tasks("ALL", "staff")).extracting(row -> row.origin().id()).doesNotContain(call.id());
-        Instant closed = reread(call).task().followUp().resolvedAt();
+        Instant closed = reread(call).task().resolvedAt();
         assertThat(closed).isNotNull();
         assertThat(tasks("PENDING", "lawyer")).extracting(row -> row.origin().id()).doesNotContain(call.id());
         http.put().uri(resolve).headers(h -> h.setBearerAuth("lawyer")).exchange().expectStatus().isNoContent();
-        assertThat(reread(call).task().followUp().resolvedAt()).isEqualTo(closed);
+        assertThat(reread(call).task().resolvedAt()).isEqualTo(closed);
     }
 
     @Test
     void workTaskAndPhoneCallAppearInTheSameTaskList() {
         Call call = create(Map.of("phoneNumber","611000001","contactName","Nuevo","reason","OTHER","summary","Consulta",
-                "direction","OUTGOING","followUp", Map.of("task","Llamar de nuevo","followUpDate","2027-01-16")));
+                "direction","OUTGOING","task", Map.of("description","Llamar de nuevo","reviewDate","2027-01-16")));
         Map<String, Object> input = new java.util.HashMap<>(Map.of("customerId", CUSTOMER, "engagementId", LETTER,
-                "type", "Documento",
-                "followUp", Map.of("task", "Reclamar nota simple", "followUpDate", "2027-01-15")));
+                "type", "Documento", "description", "Reclamar nota simple", "reviewDate", "2027-01-15"));
         var request = http.post().uri("/work-tasks").headers(h -> h.setBearerAuth("staff"))
                 .contentType(MediaType.APPLICATION_JSON).body(input).exchange().expectStatus().is2xxSuccessful()
-                .expectBody(WorkTask.class).returnResult().getResponseBody();
+                .expectBody(Task.class).returnResult().getResponseBody();
         assertThat(request.customer().getId()).hasToString(CUSTOMER);
         assertThat(request.engagement().getId()).hasToString(LETTER);
         assertThat(request.createdAt()).isNotNull();
@@ -62,12 +61,12 @@ class TaskResourceFT extends CrmResourceTestSupport {
         http.put().uri(complete).headers(h -> h.setBearerAuth("lawyer")).exchange().expectStatus().isNotFound();
         http.put().uri(complete).headers(h -> h.setBearerAuth("staff")).exchange().expectStatus().isNoContent();
         var received = http.get().uri("/work-tasks/" + request.id()).headers(h -> h.setBearerAuth("staff")).exchange()
-                .expectStatus().isOk().expectBody(WorkTask.class).returnResult().getResponseBody();
-        assertThat(received.followUp().resolvedAt()).isNotNull();
+                .expectStatus().isOk().expectBody(Task.class).returnResult().getResponseBody();
+        assertThat(received.resolvedAt()).isNotNull();
         assertThat(tasks("PENDING","staff")).noneMatch(row -> row.origin().id().equals(request.id()));
         assertThat(tasks("COMPLETED","staff")).anyMatch(row -> row.origin().id().equals(request.id()));
         http.get().uri("/work-tasks?status=COMPLETED").headers(h -> h.setBearerAuth("staff"))
-                .exchange().expectStatus().isOk().expectBody().jsonPath("$[0].followUp.resolvedAt").isNotEmpty();
+                .exchange().expectStatus().isOk().expectBody().jsonPath("$[0].task.resolvedAt").isNotEmpty();
     }
 
     @Test
@@ -83,11 +82,11 @@ class TaskResourceFT extends CrmResourceTestSupport {
         for (String token : List.of("admin", "manager")) {
             http.get().uri("/tasks/team?status=ALL").headers(h -> h.setBearerAuth(token)).exchange()
                     .expectStatus().isOk().expectBody(TaskRow[].class).value(rows ->
-                            assertThat(rows).extracting(row -> row.followUp().assignee().getMobile()).contains("6", "600000112"));
+                            assertThat(rows).extracting(row -> row.task().assignee().getMobile()).contains("6", "600000112"));
             http.get().uri("/tasks/team?employeeId=" + adminId).headers(h -> h.setBearerAuth(token)).exchange()
                     .expectStatus().isOk().expectBody(TaskRow[].class).value(rows -> {
-                        assertThat(rows).hasSize(2).allMatch(row -> row.followUp().resolvedAt() == null);
-                        assertThat(rows).allMatch(row -> row.followUp().assignee().getId().toString().equals(adminId));
+                        assertThat(rows).hasSize(2).allMatch(row -> row.task().resolvedAt() == null);
+                        assertThat(rows).allMatch(row -> row.task().assignee().getId().toString().equals(adminId));
                     });
             http.get().uri("/tasks/team?status=COMPLETED&employeeId=" + adminId).headers(h -> h.setBearerAuth(token))
                     .exchange().expectStatus().isOk().expectBody().jsonPath("$.length()").isEqualTo(0);
@@ -96,13 +95,13 @@ class TaskResourceFT extends CrmResourceTestSupport {
 
     @Test
     void supervisorsCanReassignPendingCallsAndDocuments() {
-        var followUp = Map.of("task", "Confirmar", "followUpDate", "2027-01-15");
+        var followUp = Map.of("description", "Confirmar", "reviewDate", "2027-01-15");
         Call call = create(Map.of("phoneNumber","611000001","contactName","Ana","reason","OTHER",
-                "summary","Consulta","followUp", followUp));
+                "summary","Consulta","task", followUp));
         var document = http.post().uri("/work-tasks").headers(h -> h.setBearerAuth("staff"))
                 .contentType(MediaType.APPLICATION_JSON).body(Map.of("customerId", CUSTOMER, "engagementId", LETTER,
-                        "type", "Documento", "followUp", followUp))
-                .exchange().expectStatus().is2xxSuccessful().expectBody(WorkTask.class).returnResult().getResponseBody();
+                        "type", "Documento", "description", "Confirmar", "reviewDate", "2027-01-15"))
+                .exchange().expectStatus().is2xxSuccessful().expectBody(Task.class).returnResult().getResponseBody();
         for (String token : List.of("admin", "manager", "lawyer")) {
             given(decoder.decode(token)).willReturn(Jwt.withTokenValue(token).header("alg","RS256")
                     .subject(token.equals("lawyer") ? "7" : "6").claim("roles",token).build());
