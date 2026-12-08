@@ -11,6 +11,8 @@ import org.springframework.data.mongodb.core.query.*;
 import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.UUID;
+import java.util.Arrays;
+import java.util.regex.Pattern;
 
 @Repository
 @RequiredArgsConstructor
@@ -27,9 +29,17 @@ public class DocumentRequestAdapter implements DocumentRequestGateway {
         return entity.toDomain();
     }
 
-    public List<DocumentRequest> find(FollowUpStatus status, UUID assigneeId) {
+    public List<DocumentRequest> find(FollowUpStatus status, UUID assigneeId, String client) {
         Query query = new Query();
         if (assigneeId != null) query.addCriteria(Criteria.where("followUp.assignee.id").is(assigneeId));
+        if (client != null && !client.isBlank()) {
+            var words = Arrays.stream(client.trim().split("\\s+"))
+                    .map(word -> Pattern.compile(Pattern.quote(word), Pattern.CASE_INSENSITIVE))
+                    .map(pattern -> new Criteria().orOperator(Criteria.where("customer.firstName").regex(pattern),
+                            Criteria.where("customer.familyName").regex(pattern)))
+                    .toList();
+            query.addCriteria(new Criteria().andOperator(words));
+        }
         switch (status) {
             case PENDING -> query.addCriteria(Criteria.where("followUp.resolvedAt").is(null));
             case COMPLETED -> query.addCriteria(Criteria.where("followUp.resolvedAt").ne(null));

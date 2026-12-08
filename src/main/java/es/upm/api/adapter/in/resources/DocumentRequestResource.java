@@ -25,8 +25,9 @@ public class DocumentRequestResource {
     }
 
     @GetMapping
-    public List<DocumentRequest> find(@RequestParam(defaultValue = "PENDING") FollowUpStatus status) {
-        return service.find(status);
+    public List<DocumentRequest> find(@RequestParam(defaultValue = "PENDING") FollowUpStatus status,
+                                      @RequestParam(required = false) String client) {
+        return service.find(status, client);
     }
 
     @GetMapping("/{id}")

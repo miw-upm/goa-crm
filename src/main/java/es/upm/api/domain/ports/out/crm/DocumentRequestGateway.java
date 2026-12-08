@@ -8,6 +8,6 @@ import java.util.UUID;
 public interface DocumentRequestGateway {
     DocumentRequest create(DocumentRequest request);
     DocumentRequest read(UUID id);
-    List<DocumentRequest> find(FollowUpStatus status, UUID assigneeId);
+    List<DocumentRequest> find(FollowUpStatus status, UUID assigneeId, String client);
     void receive(UUID id, UUID assigneeId);
 }

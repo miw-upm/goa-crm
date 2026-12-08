@@ -248,6 +248,16 @@ class PhoneCallResourceFT {
                 .contentType(MediaType.APPLICATION_JSON).body(input).exchange().expectStatus().isBadRequest();
     }
 
+    @Test
+    void filterPendingDocumentsByCustomerNameAndSurname() {
+        http.get().uri("/document-requests?status=PENDING&client={client}", "CLIEnte4 rom")
+                .headers(h -> h.setBearerAuth("staff")).exchange().expectStatus().isOk().expectBody()
+                .jsonPath("$.length()").isEqualTo(1).jsonPath("$[0].documentName").isEqualTo("Nota simple");
+        http.get().uri("/document-requests?status=PENDING&client={client}", "Sin coincidencias")
+                .headers(h -> h.setBearerAuth("staff")).exchange().expectStatus().isOk().expectBody()
+                .jsonPath("$.length()").isEqualTo(0);
+    }
+
     private TaskRow[] tasks(String status, String token) {
         return http.get().uri("/tasks?status=" + status).headers(h -> h.setBearerAuth(token)).exchange()
                 .expectStatus().isOk().expectBody(TaskRow[].class).returnResult().getResponseBody();

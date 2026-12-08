@@ -33,7 +33,7 @@ public class DocumentRequestService {
         return requests.read(id);
     }
 
-    public List<DocumentRequest> find(FollowUpStatus status) {
-        return requests.find(status, null);
+    public List<DocumentRequest> find(FollowUpStatus status, String client) {
+        return requests.find(status, null, client);
     }
 }

@@ -21,7 +21,7 @@ public class TaskService {
     public List<TaskRow> find(String mobile, FollowUpStatus status) {
         UUID employeeId = users.readEmployee(mobile).getId();
         return Stream.concat(calls.findFollowUps(employeeId, status).stream().map(TaskRow::from),
-                        documents.find(status, employeeId).stream().map(TaskRow::from))
+                        documents.find(status, employeeId, null).stream().map(TaskRow::from))
                 .sorted(Comparator.comparing((TaskRow row) -> row.followUp().followUpDate(), Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(row -> row.origin().id())).toList();
     }
