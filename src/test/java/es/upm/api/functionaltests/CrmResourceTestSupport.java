@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Map;
 
 import es.upm.api.domain.model.Task;
-import es.upm.api.domain.model.TaskRow;
 import es.upm.api.domain.model.external.EngagementSnapshot;
 import es.upm.api.domain.model.external.UserSnapshot;
 import java.time.Instant;
@@ -132,13 +131,15 @@ abstract class CrmResourceTestSupport {
 
     @BeforeEach
     void employeeJwt() {
+        given(decoder.decode("manager")).willReturn(Jwt.withTokenValue("manager").header("alg","RS256")
+                .subject("6").claim("roles","manager").build());
         given(decoder.decode("staff")).willReturn(Jwt.withTokenValue("staff").header("alg","RS256")
                 .subject("6").claim("roles","operator").build());
     }
 
-    TaskRow[] tasks(String status, String token) {
+    Task[] tasks(String status, String token) {
         return http.get().uri("/tasks?status=" + status).headers(h -> h.setBearerAuth(token)).exchange()
-                .expectStatus().isOk().expectBody(TaskRow[].class).returnResult().getResponseBody();
+                .expectStatus().isOk().expectBody(Task[].class).returnResult().getResponseBody();
     }
 
     Map<String, Object> callInput(Map<String, ?> fields) {

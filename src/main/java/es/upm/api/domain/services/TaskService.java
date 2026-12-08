@@ -2,11 +2,9 @@ package es.upm.api.domain.services;
 
 import es.upm.api.domain.model.*;
 import es.upm.api.domain.ports.out.crm.TaskGateway;
-import es.upm.api.domain.ports.out.crm.PhoneCallGateway;
 import es.upm.api.domain.ports.out.user.UserFinder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import java.util.Comparator;
 import java.time.Instant;
 import es.upm.api.domain.model.creation.TaskCreation;
 import es.upm.api.domain.ports.out.engagement.EngagementFinder;
@@ -17,13 +15,10 @@ import java.util.Objects;
 import es.upm.api.domain.model.creation.TaskUpdate;
 import es.upm.api.domain.model.external.EngagementSnapshot;
 import es.upm.api.domain.model.external.UserSnapshot;
-import es.upm.miw.exception.NotFoundException;
-import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
 public class TaskService {
-    private final PhoneCallGateway calls;
     private final TaskGateway workTasks;
     private final CrmReferences references;
     private final UserFinder users;
@@ -42,17 +37,13 @@ public class TaskService {
                 Instant.now(), customer, engagement));
     }
 
-    public void update(TaskRow.Type origin, UUID id, TaskUpdate update, String employeeMobile) {
+    public void update(UUID id, TaskUpdate update, String employeeMobile) {
         TaskCreation fields = update.fields();
         validateFields(fields);
         if (fields.assigneeMobile() == null || fields.assigneeMobile().isBlank()) {
             throw new BadRequestException("Indique el responsable.");
         }
-        Task current = switch (origin) {
-            case PHONE_CALL -> calls.read(id).getTask();
-            case WORK_TASK -> workTasks.read(id);
-        };
-        if (current == null) throw new NotFoundException("Tarea no encontrada.");
+        Task current = workTasks.read(id);
         if (update.resolvedAt() != null && update.resolvedAt().isBefore(current.createdAt())) {
             throw new BadRequestException("El cierre debe ser igual o posterior a la creación.");
         }
@@ -73,10 +64,7 @@ public class TaskService {
         }
         Task task = new Task(current.id(), fields.type().trim(), fields.description().trim(), fields.priority(),
                 assignee, current.createdAt(), fields.reviewDate(), fields.dueDate(), update.resolvedAt(), customer, engagement);
-        switch (origin) {
-            case PHONE_CALL -> calls.updateTask(id, task);
-            case WORK_TASK -> workTasks.updateTask(id, task);
-        }
+        workTasks.updateTask(id, task);
     }
 
     private void validateFields(TaskCreation input) {
@@ -91,45 +79,31 @@ public class TaskService {
     }
 
     public List<String> findTaskTypes() {
-        return Stream.concat(workTasks.findTaskTypes().stream(), calls.findTaskTypes().stream())
-                .distinct().sorted().toList();
+        return workTasks.findTaskTypes().stream().sorted().toList();
     }
 
     public Task read(UUID id) {
         return references.resolve(workTasks.read(id));
     }
 
-    public List<TaskRow> find(String mobile, TaskStatus status) {
-        return findByAssignee(users.readEmployee(mobile).getId(), status);
+    public List<Task> find(String mobile, TaskStatus status) {
+        return list(users.readEmployee(mobile).getId(), status, null);
     }
 
-    public List<TaskRow> findByAssignee(UUID employeeId, TaskStatus status) {
-        return list(employeeId, status, null);
-    }
-
-    public List<TaskRow> list(UUID employeeId, TaskStatus status, String client) {
+    public List<Task> list(UUID employeeId, TaskStatus status, String client) {
         var ids = client == null || client.isBlank() ? null : users.findIds(client.trim());
-        var phoneCalls = calls.findTasks(employeeId, status, client, ids);
         var tasks = workTasks.find(status, employeeId, ids);
-        references.loadUsers(phoneCalls, tasks);
-        return Stream.concat(phoneCalls.stream().map(references::resolve).map(TaskRow::from),
-                        tasks.stream().map(references::resolve).map(TaskRow::from))
-                .sorted(Comparator.comparing(TaskRow::task, Task.ORDER)).toList();
+        references.loadUsers(List.of(), tasks);
+        return tasks.stream().map(references::resolve).sorted(Task.ORDER).toList();
     }
 
-    public void reassign(TaskRow.Type type, UUID id, String assigneeMobile, String employeeMobile) {
+    public void reassign(UUID id, String assigneeMobile, String employeeMobile) {
         var assignee = taskFactory.resolveAssignee(assigneeMobile, users.readEmployee(employeeMobile));
-        switch (type) {
-            case PHONE_CALL -> calls.reassign(id, assignee);
-            case WORK_TASK -> workTasks.reassign(id, assignee);
-        }
+        workTasks.reassign(id, assignee);
     }
 
-    public void complete(TaskRow.Type type, UUID id, String mobile) {
+    public void complete(UUID id, String mobile) {
         UUID employeeId = users.readEmployee(mobile).getId();
-        switch (type) {
-            case PHONE_CALL -> calls.resolve(id, employeeId);
-            case WORK_TASK -> workTasks.complete(id, employeeId);
-        }
+        workTasks.complete(id, employeeId);
     }
 }

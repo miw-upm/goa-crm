@@ -20,36 +20,37 @@ public class TaskResource {
     private final TaskService service;
 
     @GetMapping
-    public List<TaskRow> find(Principal employee, @RequestParam(defaultValue = "PENDING") TaskStatus status) {
+    public List<Task> find(Principal employee, @RequestParam(defaultValue = "PENDING") TaskStatus status) {
         return service.find(employee.getName(), status);
     }
 
     @GetMapping("/team")
     @PreAuthorize(Security.ADMIN_MANAGER)
-    public List<TaskRow> team(@RequestParam(defaultValue = "PENDING") TaskStatus status,
-                              @RequestParam(required = false) UUID employeeId) {
-        return service.findByAssignee(employeeId, status);
+    public List<Task> team(@RequestParam(defaultValue = "PENDING") TaskStatus status,
+                              @RequestParam(required = false) UUID employeeId,
+                           @RequestParam(required = false) String client) {
+        return service.list(employeeId, status, client);
     }
 
-    @PutMapping("/team/{type}/{id}")
+    @PutMapping("/team/{id}")
     @PreAuthorize(Security.ADMIN_MANAGER)
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void update(@PathVariable TaskRow.Type type, @PathVariable UUID id,
+    public void update(@PathVariable UUID id,
                        @jakarta.validation.Valid @RequestBody TaskUpdate input, Principal employee) {
-        service.update(type, id, input, employee.getName());
+        service.update(id, input, employee.getName());
     }
 
-    @PutMapping("/team/{type}/{id}/assignee")
+    @PutMapping("/team/{id}/assignee")
     @PreAuthorize(Security.ADMIN_MANAGER)
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void reassign(@PathVariable TaskRow.Type type, @PathVariable UUID id,
+    public void reassign(@PathVariable UUID id,
                          @RequestParam @jakarta.validation.constraints.NotBlank String assigneeMobile, Principal employee) {
-        service.reassign(type, id, assigneeMobile, employee.getName());
+        service.reassign(id, assigneeMobile, employee.getName());
     }
 
-    @PutMapping("/{type}/{id}/complete")
+    @PutMapping("/{id}/complete")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void complete(@PathVariable TaskRow.Type type, @PathVariable UUID id, Principal employee) {
-        service.complete(type, id, employee.getName());
+    public void complete(@PathVariable UUID id, Principal employee) {
+        service.complete(id, employee.getName());
     }
 }

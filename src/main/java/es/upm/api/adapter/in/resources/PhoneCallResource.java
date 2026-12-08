@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
@@ -23,6 +24,15 @@ import java.util.UUID;
 public class PhoneCallResource {
     public static final String PHONE_CALLS = "/phone-calls";
     private final PhoneCallService service;
+    private final HttpServletRequest request;
+
+    private PhoneCall visibleCall(PhoneCall call) {
+        if (call.getTask() != null && !request.isUserInRole("admin") && !request.isUserInRole("manager")
+                && !request.getUserPrincipal().getName().equals(call.getTask().assignee().getMobile())) {
+            call.setTask(null);
+        }
+        return call;
+    }
 
     @PostMapping
     public PhoneCall create(@Valid @RequestBody PhoneCallCreation input, Principal employee) {
@@ -31,12 +41,13 @@ public class PhoneCallResource {
 
     @GetMapping
     public List<PhoneCall> findRecent(PhoneCallFindCriteria criteria) {
-        return service.findRecent(criteria);
+        return service.findRecent(criteria).stream().map(this::visibleCall)
+                .filter(call -> criteria.taskId() == null || call.getTask() != null).toList();
     }
 
     @GetMapping("/{id}")
     public PhoneCall read(@PathVariable UUID id) {
-        return service.read(id);
+        return visibleCall(service.read(id));
     }
 
     @GetMapping("/customers")
@@ -46,7 +57,7 @@ public class PhoneCallResource {
 
     @GetMapping("/customers/{id}/recent-calls")
     public List<PhoneCall> recentForCustomer(@PathVariable UUID id) {
-        return service.recentForCustomer(id);
+        return service.recentForCustomer(id).stream().map(this::visibleCall).toList();
     }
 
     @GetMapping("/customers/{id}/engagements")

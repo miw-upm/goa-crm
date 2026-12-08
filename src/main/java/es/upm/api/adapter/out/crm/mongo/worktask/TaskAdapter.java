@@ -1,6 +1,5 @@
 package es.upm.api.adapter.out.crm.mongo.worktask;
 
-import es.upm.api.adapter.out.crm.mongo.TaskUpdates;
 import es.upm.api.domain.model.Task;
 import es.upm.api.domain.model.TaskStatus;
 import es.upm.api.domain.ports.out.crm.TaskGateway;
@@ -16,7 +15,6 @@ import es.upm.api.domain.model.external.UserSnapshot;
 @Repository
 @RequiredArgsConstructor
 public class TaskAdapter implements TaskGateway {
-    private final TaskUpdates updates;
     private final MongoTemplate mongo;
 
     @Override
@@ -59,10 +57,21 @@ public class TaskAdapter implements TaskGateway {
 
     @Override
     public void reassign(UUID id, UserSnapshot assignee) {
-        updates.reassign(TaskEntity.class, "", id, assignee);
+        Query pending = Query.query(Criteria.where("id").is(id.toString())
+                .and("assigneeId").ne(null).and("resolvedAt").is(null));
+        var result = mongo.updateFirst(pending, new Update().set("assigneeId", assignee.getId().toString()), TaskEntity.class);
+        if (result.getMatchedCount() == 0) {
+            throw new NotFoundException("No se ha encontrado la tarea pendiente.");
+        }
     }
 
-    public void complete(UUID id, UUID assigneeId) {
-        updates.complete(TaskEntity.class, "", id, assigneeId, "Tarea no asignada a este empleado.");
+    @Override
+    public void complete(UUID id, UUID employeeId) {
+        Criteria owned = Criteria.where("id").is(id.toString()).and("assigneeId").is(employeeId.toString());
+        Query pending = Query.query(owned).addCriteria(Criteria.where("resolvedAt").is(null));
+        var result = mongo.updateFirst(pending, new Update().currentDate("resolvedAt"), TaskEntity.class);
+        if (result.getMatchedCount() == 0 && !mongo.exists(Query.query(owned), TaskEntity.class)) {
+            throw new NotFoundException("Tarea no asignada a este empleado.");
+        }
     }
 }

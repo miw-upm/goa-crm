@@ -35,7 +35,7 @@ public class DatabaseSeederDev {
         this.mongo.remove(new Query(), PhoneCallEntity.class);
         this.mongo.remove(new Query(), TaskEntity.class);
         this.seedDataBaseJava();
-        log.info("Datos de ejemplo del CRM cargados: 2 llamadas y 2 tareas");
+        log.info("Datos de ejemplo del CRM cargados: 2 llamadas y 3 tareas");
     }
 
     private void seedDataBaseJava() {
@@ -60,6 +60,7 @@ public class DatabaseSeederDev {
                 .build();
         incoming.setTask(new Task(UUID.randomUUID(), "Llamada telefónica", "Confirmar la cita", Priority.NORMAL,
                 admin6, now, today, today.plusDays(2), null, null, null));
+        this.mongo.insert(new TaskEntity(incoming.getTask()));
         this.mongo.insert(new PhoneCallEntity(incoming));
         this.mongo.insert(new PhoneCallEntity(PhoneCall.builder()
                 .id(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0001"))

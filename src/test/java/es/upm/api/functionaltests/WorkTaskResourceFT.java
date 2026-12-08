@@ -3,7 +3,6 @@ package es.upm.api.functionaltests;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 
-import org.bson.Document;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.core.MongoTemplate;
 
@@ -26,7 +25,8 @@ class WorkTaskResourceFT extends CrmResourceTestSupport {
         var stored = mongo.getCollection("phoneCallEntity").find(eq("_id", call.id().toString())).first();
         assertThat(stored).containsEntry("customerId", CUSTOMER).containsEntry("handledById", EMPLOYEE)
                 .containsEntry("engagementId", LETTER).doesNotContainKeys("customer", "handledBy", "engagement", "contactName");
-        assertThat(stored.get("task", Document.class)).containsEntry("assigneeId", EMPLOYEE)
+        assertThat(stored).doesNotContainKey("task").containsEntry("taskId", call.task().id().toString());
+        assertThat(mongo.getCollection("taskEntity").find(eq("_id", stored.getString("taskId"))).first()).containsEntry("assigneeId", EMPLOYEE)
                 .containsEntry("customerId", CUSTOMER).containsEntry("engagementId", LETTER)
                 .doesNotContainKeys("assignee", "customer", "engagement");
         var independent = mongo.getCollection("taskEntity").find(eq("_id", "aaaaaaaa-bbbb-cccc-dddd-eeeeffff0002")).first();
@@ -53,9 +53,9 @@ class WorkTaskResourceFT extends CrmResourceTestSupport {
                     .contentType(MediaType.APPLICATION_JSON).body(input)
                     .exchange().expectStatus().is2xxSuccessful().expectBody().jsonPath("$.engagement").doesNotExist();
         }
-        http.get().uri("/work-tasks").headers(h -> h.setBearerAuth("staff")).exchange().expectStatus().isOk()
-                .expectBody().jsonPath("$[?(@.task.type == 'Demanda')].task.description").isEqualTo(List.of("Alta hoy", "Alta mañana", "Normal", "Baja"))
-                .jsonPath("$[?(@.task.type == 'Demanda')].task.daysUntilReview").isEqualTo(List.of(0, 1, -1, 0));
+        http.get().uri("/tasks").headers(h -> h.setBearerAuth("staff")).exchange().expectStatus().isOk()
+                .expectBody().jsonPath("$[?(@.type == 'Demanda')].description").isEqualTo(List.of("Alta hoy", "Alta mañana", "Normal", "Baja"))
+                .jsonPath("$[?(@.type == 'Demanda')].daysUntilReview").isEqualTo(List.of(0, 1, -1, 0));
         http.post().uri("/work-tasks").headers(h -> h.setBearerAuth("staff"))
                 .contentType(MediaType.APPLICATION_JSON).body(examples.getFirst())
                 .exchange().expectStatus().isBadRequest();
@@ -76,11 +76,11 @@ class WorkTaskResourceFT extends CrmResourceTestSupport {
 
     @Test
     void filterPendingDocumentsByCustomerNameAndSurname() {
-        http.get().uri("/work-tasks?status=PENDING&client={client}", "CLIEnte4 rom")
-                .headers(h -> h.setBearerAuth("staff")).exchange().expectStatus().isOk().expectBody()
-                .jsonPath("$.length()").isEqualTo(1).jsonPath("$[0].task.description").isEqualTo("Comprobar la recepción de la nota simple");
-        http.get().uri("/work-tasks?status=PENDING&client={client}", "Sin coincidencias")
-                .headers(h -> h.setBearerAuth("staff")).exchange().expectStatus().isOk().expectBody()
+        http.get().uri("/tasks/team?employeeId=aaaaaaaa-bbbb-cccc-dddd-eeeeffff000c&status=PENDING&client={client}", "CLIEnte4 rom")
+                .headers(h -> h.setBearerAuth("manager")).exchange().expectStatus().isOk().expectBody()
+                .jsonPath("$.length()").isEqualTo(1).jsonPath("$[0].description").isEqualTo("Comprobar la recepción de la nota simple");
+        http.get().uri("/tasks/team?employeeId=aaaaaaaa-bbbb-cccc-dddd-eeeeffff000c&status=PENDING&client={client}", "Sin coincidencias")
+                .headers(h -> h.setBearerAuth("manager")).exchange().expectStatus().isOk().expectBody()
                 .jsonPath("$.length()").isEqualTo(0);
     }
 

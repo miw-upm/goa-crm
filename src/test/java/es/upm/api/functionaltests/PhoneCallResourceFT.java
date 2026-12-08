@@ -99,6 +99,10 @@ class PhoneCallResourceFT extends CrmResourceTestSupport {
             }
             Call call = reread(create(Map.of("phoneNumber","611000001","contactName","Nuevo","reason","OTHER",
                     "summary","Solicita cita","task", followUp)));
+            if (mobile.equals("7")) {
+                assertThat(call.task()).isNull();
+                continue;
+            }
             assertThat(call.task().type()).isEqualTo("Llamada telefónica");
             assertThat(call.task().createdAt()).isEqualTo(call.endedAt());
             assertThat(call.task().description()).isEqualTo("Confirmar cita");

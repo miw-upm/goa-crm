@@ -47,13 +47,13 @@ Cada paquete vacío contiene un `empty.txt`. Al añadir el primer fichero del pa
 ## Dominio y puertos
 
 - `PhoneCallService` identifica al cliente por el móvil completo al registrar la llamada. Un contacto nuevo requiere nombre. La dirección y el instante de inicio llegan en el alta; el servidor registra el final y el empleado autenticado.
-- `Task` contiene tipo, descripción, prioridad, responsable, fechas y referencias opcionales de cliente y encargo. Puede crearse directamente o pertenecer por composición a una llamada. `TaskFactory` construye ambas. `TaskService` valida el encargo y reúne los dos orígenes para listar, reasignar y completar tareas.
+- `Task` contiene tipo, descripción, prioridad, responsable, fechas y referencias opcionales de cliente y encargo. Puede crearse directamente o al registrar una llamada. `TaskFactory` construye la tarea y `TaskService` la consulta, edita, reasigna y completa por su ID.
 - Los servicios acceden al exterior mediante interfaces de `domain.ports.out`. Los criterios de búsqueda se nombran con el sufijo `FindCriteria`.
 - Las precondiciones se comprueban al inicio del método, en cuanto se dispone de los datos. Si fallan, se lanza la excepción y el flujo normal continúa fuera del bloque condicional.
 
 ## Adaptadores de salida
 
-- `crm/mongo` agrupa los adaptadores y entidades de cada agregado. Los identificadores son `UUID` en el dominio y `String` en MongoDB. `TaskUpdates` aplica el cierre y la reasignación sobre la tarea independiente o embebida mediante actualizaciones condicionales.
+- `crm/mongo` agrupa los adaptadores y entidades de cada agregado. Los identificadores son `UUID` en el dominio y `String` en MongoDB. Todas las tareas se guardan en la colección de `TaskEntity`. Al registrar una llamada con tarea, primero se inserta la tarea y después la llamada con su `taskId`, sin transacción. `GET /phone-calls?taskId=…` permite localizar la llamada de origen.
 - `user/feign` consulta clientes y empleados. `engagement/feign` consulta las hojas de encargo por ID y las abiertas de un cliente. Las entidades Mongo guardan solo los IDs externos. Los servicios resuelven esas referencias al leer, reutilizando cada resultado dentro de la petición.
 
 ## Pruebas
