@@ -56,6 +56,11 @@ public class PhoneCallResource {
         return service.customers(mobile);
     }
 
+    @GetMapping("/customers/{id}/recent-calls")
+    public List<PhoneCall> recentForCustomer(@PathVariable UUID id) {
+        return service.recentForCustomer(id);
+    }
+
     @GetMapping("/customers/{id}/engagements")
     public List<EngagementSnapshot> openEngagements(@PathVariable UUID id) {
         return service.openEngagements(id);

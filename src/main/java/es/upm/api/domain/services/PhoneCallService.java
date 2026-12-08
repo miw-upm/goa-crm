@@ -84,6 +84,10 @@ public class PhoneCallService {
         calls.resolve(callId, users.readEmployee(employeeMobile).getId());
     }
 
+    public List<PhoneCall> recentForCustomer(UUID customerId) {
+        return calls.recentForCustomer(customerId);
+    }
+
     public PhoneCall read(UUID id) {
         return calls.read(id);
     }

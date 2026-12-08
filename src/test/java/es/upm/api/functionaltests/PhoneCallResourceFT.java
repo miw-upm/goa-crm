@@ -127,6 +127,15 @@ class PhoneCallResourceFT {
         assertThat(read.customer().getId()).hasToString(CUSTOMER);
         assertThat(read.engagement().getId()).hasToString(LETTER);
         assertThat(read.engagement().getProcedureTitles()).containsExactly("Herencia");
+        var input = Map.of("phoneNumber", "666123666", "customerId", CUSTOMER, "engagementId", LETTER,
+                "reason", "EXISTING_ENGAGEMENT", "summary", "Seguimiento");
+        Call second = create(input);
+        Call latest = create(input);
+        create(Map.of("phoneNumber", "611000001", "contactName", read.contactName(),
+                "reason", "OTHER", "summary", "Otro contacto con el mismo nombre"));
+        http.get().uri("/phone-calls/customers/" + CUSTOMER + "/recent-calls").headers(h -> h.setBearerAuth("staff"))
+                .exchange().expectStatus().isOk().expectBody(Call[].class).value(calls ->
+                        assertThat(calls).extracting(Call::id).containsExactly(latest.id(), second.id()));
     }
 
     @Test
