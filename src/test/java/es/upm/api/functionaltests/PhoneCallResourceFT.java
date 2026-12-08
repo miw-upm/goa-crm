@@ -80,7 +80,7 @@ class PhoneCallResourceFT {
         };
         byte[] body = json.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "application/json");
-        int status = List.of("Bearer staff", "Bearer lawyer").contains(exchange.getRequestHeaders().getFirst("Authorization")) ? 200 : 401;
+        int status = List.of("Bearer staff", "Bearer lawyer", "Bearer admin", "Bearer manager").contains(exchange.getRequestHeaders().getFirst("Authorization")) ? 200 : 401;
         exchange.sendResponseHeaders(json.isEmpty() ? 404 : status, body.length);
         try (var stream = exchange.getResponseBody()) {
             stream.write(body);
@@ -265,6 +265,60 @@ class PhoneCallResourceFT {
         http.get().uri("/document-requests?status=PENDING&client={client}", "Sin coincidencias")
                 .headers(h -> h.setBearerAuth("staff")).exchange().expectStatus().isOk().expectBody()
                 .jsonPath("$.length()").isEqualTo(0);
+    }
+
+    @Test
+    void teamTasksAreRestrictedAndFilterByStatusAndEmployee() {
+        String adminId = "aaaaaaaa-bbbb-cccc-dddd-eeeeffff000c";
+        for (String role : List.of("admin", "manager", "lawyer")) {
+            given(decoder.decode(role)).willReturn(Jwt.withTokenValue(role).header("alg","RS256")
+                    .subject("6").claim("roles",role).build());
+        }
+        for (String token : List.of("staff", "lawyer")) {
+            http.get().uri("/tasks/team").headers(h -> h.setBearerAuth(token)).exchange().expectStatus().isUnauthorized();
+        }
+        for (String token : List.of("admin", "manager")) {
+            http.get().uri("/tasks/team?status=ALL").headers(h -> h.setBearerAuth(token)).exchange()
+                    .expectStatus().isOk().expectBody(TaskRow[].class).value(rows ->
+                            assertThat(rows).extracting(row -> row.followUp().assignee().getMobile()).contains("6", "600000112"));
+            http.get().uri("/tasks/team?employeeId=" + adminId).headers(h -> h.setBearerAuth(token)).exchange()
+                    .expectStatus().isOk().expectBody(TaskRow[].class).value(rows -> {
+                        assertThat(rows).hasSize(2).allMatch(row -> row.followUp().resolvedAt() == null);
+                        assertThat(rows).allMatch(row -> row.followUp().assignee().getId().toString().equals(adminId));
+                    });
+            http.get().uri("/tasks/team?status=COMPLETED&employeeId=" + adminId).headers(h -> h.setBearerAuth(token))
+                    .exchange().expectStatus().isOk().expectBody().jsonPath("$.length()").isEqualTo(0);
+        }
+    }
+
+    @Test
+    void supervisorsCanReassignPendingCallsAndDocuments() {
+        var followUp = Map.of("task", "Confirmar", "followUpDate", "2027-01-15");
+        Call call = create(Map.of("phoneNumber","611000001","contactName","Ana","reason","OTHER",
+                "summary","Consulta","followUp", followUp));
+        var document = http.post().uri("/document-requests").headers(h -> h.setBearerAuth("staff"))
+                .contentType(MediaType.APPLICATION_JSON).body(Map.of("customerId", CUSTOMER, "engagementId", LETTER,
+                        "documentName", "Certificado", "requestedFrom", "Registro", "followUp", followUp))
+                .exchange().expectStatus().is2xxSuccessful().expectBody(DocumentRequest.class).returnResult().getResponseBody();
+        for (String token : List.of("admin", "manager", "lawyer")) {
+            given(decoder.decode(token)).willReturn(Jwt.withTokenValue(token).header("alg","RS256")
+                    .subject(token.equals("lawyer") ? "7" : "6").claim("roles",token).build());
+        }
+        for (var entry : Map.of("PHONE_CALL", call.id(), "DOCUMENT_REQUEST", document.id()).entrySet()) {
+            String origin = entry.getKey() + "/" + entry.getValue();
+            String path = "/tasks/team/" + origin + "/assignee?assigneeMobile=";
+            for (String token : List.of("staff", "lawyer")) {
+                http.put().uri(path + "7").headers(h -> h.setBearerAuth(token)).exchange().expectStatus().isUnauthorized();
+            }
+            http.put().uri(path + "666123666").headers(h -> h.setBearerAuth("admin")).exchange().expectStatus().isBadRequest();
+            String supervisor = entry.getKey().equals("PHONE_CALL") ? "admin" : "manager";
+            http.put().uri(path + "7").headers(h -> h.setBearerAuth(supervisor)).exchange().expectStatus().isNoContent();
+            assertThat(tasks("PENDING", "staff")).noneMatch(row -> row.origin().id().equals(entry.getValue()));
+            assertThat(tasks("PENDING", "lawyer")).anyMatch(row -> row.origin().id().equals(entry.getValue()));
+            http.put().uri("/tasks/" + origin + "/complete").headers(h -> h.setBearerAuth("lawyer"))
+                    .exchange().expectStatus().isNoContent();
+            http.put().uri(path + "6").headers(h -> h.setBearerAuth(supervisor)).exchange().expectStatus().isNotFound();
+        }
     }
 
     private TaskRow[] tasks(String status, String token) {

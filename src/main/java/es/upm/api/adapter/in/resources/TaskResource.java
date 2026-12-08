@@ -23,6 +23,21 @@ public class TaskResource {
         return service.find(employee.getName(), status);
     }
 
+    @GetMapping("/team")
+    @PreAuthorize(Security.ADMIN_MANAGER)
+    public List<TaskRow> team(@RequestParam(defaultValue = "PENDING") FollowUpStatus status,
+                              @RequestParam(required = false) UUID employeeId) {
+        return service.findByAssignee(employeeId, status);
+    }
+
+    @PutMapping("/team/{type}/{id}/assignee")
+    @PreAuthorize(Security.ADMIN_MANAGER)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reassign(@PathVariable TaskRow.Type type, @PathVariable UUID id,
+                         @RequestParam @jakarta.validation.constraints.NotBlank String assigneeMobile, Principal employee) {
+        service.reassign(type, id, assigneeMobile, employee.getName());
+    }
+
     @PutMapping("/{type}/{id}/complete")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void complete(@PathVariable TaskRow.Type type, @PathVariable UUID id, Principal employee) {

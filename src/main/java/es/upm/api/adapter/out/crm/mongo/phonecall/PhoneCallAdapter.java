@@ -17,6 +17,7 @@ import org.springframework.data.mongodb.core.query.Update;
 
 import java.util.List;
 import java.util.UUID;
+import es.upm.api.domain.model.external.UserSnapshot;
 import java.util.regex.Pattern;
 
 @Repository
@@ -43,7 +44,8 @@ public class PhoneCallAdapter implements PhoneCallGateway {
 
     @Override
     public List<PhoneCall> findFollowUps(UUID employeeId, FollowUpStatus status) {
-        Criteria criteria = Criteria.where("followUp.assignee.id").is(employeeId);
+        Criteria criteria = Criteria.where("followUp").ne(null);
+        if (employeeId != null) criteria.and("followUp.assignee.id").is(employeeId);
         switch (status) {
             case PENDING -> criteria.and("followUp.resolvedAt").is(null);
             case COMPLETED -> criteria.and("followUp.resolvedAt").ne(null);
@@ -51,6 +53,16 @@ public class PhoneCallAdapter implements PhoneCallGateway {
         }
         Query query = Query.query(criteria).with(Sort.by("followUp.followUpDate", "id"));
         return mongoTemplate.find(query, PhoneCallEntity.class).stream().map(PhoneCallEntity::toDomain).toList();
+    }
+
+    @Override
+    public void reassign(UUID id, UserSnapshot assignee) {
+        Query pending = Query.query(Criteria.where("id").is(id.toString())
+                .and("followUp.assignee.id").ne(null).and("followUp.resolvedAt").is(null));
+        var result = mongoTemplate.updateFirst(pending, new Update().set("followUp.assignee", assignee), PhoneCallEntity.class);
+        if (result.getMatchedCount() == 0) {
+            throw new NotFoundException("No se ha encontrado la tarea pendiente.");
+        }
     }
 
     @Override

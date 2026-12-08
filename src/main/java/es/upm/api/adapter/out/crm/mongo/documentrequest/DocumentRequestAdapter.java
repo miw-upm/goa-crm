@@ -11,6 +11,7 @@ import org.springframework.data.mongodb.core.query.*;
 import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.UUID;
+import es.upm.api.domain.model.external.UserSnapshot;
 import java.util.Arrays;
 import java.util.regex.Pattern;
 
@@ -47,6 +48,16 @@ public class DocumentRequestAdapter implements DocumentRequestGateway {
         }
         query.with(Sort.by("followUp.followUpDate", "id"));
         return mongo.find(query, DocumentRequestEntity.class).stream().map(DocumentRequestEntity::toDomain).toList();
+    }
+
+    @Override
+    public void reassign(UUID id, UserSnapshot assignee) {
+        Query pending = Query.query(Criteria.where("id").is(id.toString())
+                .and("followUp.assignee.id").ne(null).and("followUp.resolvedAt").is(null));
+        var result = mongo.updateFirst(pending, new Update().set("followUp.assignee", assignee), DocumentRequestEntity.class);
+        if (result.getMatchedCount() == 0) {
+            throw new NotFoundException("No se ha encontrado la tarea pendiente.");
+        }
     }
 
     public void receive(UUID id, UUID assigneeId) {
