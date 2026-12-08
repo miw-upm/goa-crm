@@ -1,16 +1,18 @@
 package es.upm.api.adapter.in.resources;
 
-import es.upm.api.domain.model.*;
+import es.upm.api.domain.model.Task;
+import es.upm.api.domain.model.TaskStatus;
+import es.upm.api.domain.model.creation.TaskUpdate;
+import es.upm.api.domain.services.TaskService;
 import es.upm.miw.security.Security;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+
 import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
-import es.upm.api.domain.services.TaskService;
-import es.upm.api.domain.model.creation.TaskUpdate;
-import org.springframework.http.HttpStatus;
 
 @RestController
 @RequestMapping("/tasks")
@@ -27,7 +29,7 @@ public class TaskResource {
     @GetMapping("/team")
     @PreAuthorize(Security.ADMIN_MANAGER)
     public List<Task> team(@RequestParam(defaultValue = "PENDING") TaskStatus status,
-                              @RequestParam(required = false) UUID employeeId,
+                           @RequestParam(required = false) UUID employeeId,
                            @RequestParam(required = false) String client) {
         return service.list(employeeId, status, client);
     }

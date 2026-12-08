@@ -2,15 +2,18 @@ package es.upm.api.adapter.out.crm.mongo.worktask;
 
 import es.upm.api.domain.model.Task;
 import es.upm.api.domain.model.TaskStatus;
+import es.upm.api.domain.model.external.UserSnapshot;
 import es.upm.api.domain.ports.out.crm.TaskGateway;
 import es.upm.miw.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.data.mongodb.core.query.*;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
+
 import java.util.List;
 import java.util.UUID;
-import es.upm.api.domain.model.external.UserSnapshot;
 
 @Repository
 @RequiredArgsConstructor
@@ -42,7 +45,8 @@ public class TaskAdapter implements TaskGateway {
         switch (status) {
             case PENDING -> query.addCriteria(Criteria.where("resolvedAt").is(null));
             case COMPLETED -> query.addCriteria(Criteria.where("resolvedAt").ne(null));
-            case ALL -> { }
+            case ALL -> {
+            }
         }
         return mongo.find(query, TaskEntity.class).stream().map(TaskEntity::toDomain).toList();
     }

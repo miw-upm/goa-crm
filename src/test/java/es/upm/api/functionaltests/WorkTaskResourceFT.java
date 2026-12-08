@@ -1,21 +1,21 @@
 package es.upm.api.functionaltests;
 
+import es.upm.api.domain.model.PhoneCall;
 import org.junit.jupiter.api.Test;
-import org.springframework.http.MediaType;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.core.MongoTemplate;
-
-import static com.mongodb.client.model.Filters.eq;
-import static org.assertj.core.api.Assertions.assertThat;
+import org.springframework.http.MediaType;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-import es.upm.api.domain.model.PhoneCall;
+
+import static com.mongodb.client.model.Filters.eq;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class WorkTaskResourceFT extends CrmResourceTestSupport {
-    @Autowired MongoTemplate mongo;
+    @Autowired
+    MongoTemplate mongo;
 
     @Test
     void externalReferencesAreStoredOnlyAsStringIds() {

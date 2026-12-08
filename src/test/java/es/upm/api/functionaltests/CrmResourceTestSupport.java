@@ -2,15 +2,19 @@ package es.upm.api.functionaltests;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import es.upm.api.domain.model.Task;
+import es.upm.api.domain.model.external.EngagementSnapshot;
+import es.upm.api.domain.model.external.UserSnapshot;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -19,15 +23,10 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-
-import es.upm.api.domain.model.Task;
-import es.upm.api.domain.model.external.EngagementSnapshot;
-import es.upm.api.domain.model.external.UserSnapshot;
-import java.time.Instant;
 import java.util.UUID;
-import org.springframework.http.MediaType;
 
 import static org.mockito.BDDMockito.given;
 
@@ -42,12 +41,11 @@ abstract class CrmResourceTestSupport {
     static final String CUSTOMER_JSON = """
             {"id":"%s","firstName":"Ana","mobile":"666123666","role":"CUSTOMER","active":true,"city":"Alcalá de Henares"}
             """.formatted(CUSTOMER);
-    record Call(UUID id, String contactName, UserSnapshot customer, EngagementSnapshot engagement,
-                        Instant occurredAt, Instant endedAt, Long durationMinutes, UserSnapshot handledBy, Task task) {}
     private static HttpServer peers;
-
-    @Autowired RestTestClient http;
-    @MockitoBean JwtDecoder decoder;
+    @Autowired
+    RestTestClient http;
+    @MockitoBean
+    JwtDecoder decoder;
 
     @DynamicPropertySource
     static void clients(DynamicPropertyRegistry registry) throws IOException {
@@ -131,10 +129,10 @@ abstract class CrmResourceTestSupport {
 
     @BeforeEach
     void employeeJwt() {
-        given(decoder.decode("manager")).willReturn(Jwt.withTokenValue("manager").header("alg","RS256")
-                .subject("6").claim("roles","manager").build());
-        given(decoder.decode("staff")).willReturn(Jwt.withTokenValue("staff").header("alg","RS256")
-                .subject("6").claim("roles","operator").build());
+        given(decoder.decode("manager")).willReturn(Jwt.withTokenValue("manager").header("alg", "RS256")
+                .subject("6").claim("roles", "manager").build());
+        given(decoder.decode("staff")).willReturn(Jwt.withTokenValue("staff").header("alg", "RS256")
+                .subject("6").claim("roles", "operator").build());
     }
 
     Task[] tasks(String status, String token) {
@@ -149,7 +147,7 @@ abstract class CrmResourceTestSupport {
         return input;
     }
 
-    Call create(Map<String,?> fields) {
+    Call create(Map<String, ?> fields) {
         var input = callInput(fields);
         return http.post().uri("/phone-calls").headers(h -> h.setBearerAuth("staff"))
                 .contentType(MediaType.APPLICATION_JSON).body(input).exchange().expectStatus().is2xxSuccessful()
@@ -161,5 +159,9 @@ abstract class CrmResourceTestSupport {
                 .expectBody(Call[].class).returnResult().getResponseBody();
         return java.util.Arrays.stream(recent)
                 .filter(call -> saved.id().equals(call.id())).findFirst().orElseThrow();
+    }
+
+    record Call(UUID id, String contactName, UserSnapshot customer, EngagementSnapshot engagement,
+                Instant occurredAt, Instant endedAt, Long durationMinutes, UserSnapshot handledBy, Task task) {
     }
 }

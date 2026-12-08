@@ -1,13 +1,13 @@
 package es.upm.api.domain.model;
 
+import es.upm.api.domain.model.external.EngagementSnapshot;
 import es.upm.api.domain.model.external.UserSnapshot;
 
-import es.upm.api.domain.model.external.EngagementSnapshot;
-import java.util.UUID;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
-import java.time.LocalDate;
+import java.util.UUID;
 
 public record Task(UUID id, String type, String description, Priority priority, UserSnapshot assignee,
                    Instant createdAt, LocalDate reviewDate, LocalDate dueDate, Instant resolvedAt,

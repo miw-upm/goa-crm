@@ -1,12 +1,8 @@
 package es.upm.api.configurations;
 
-import es.upm.api.adapter.out.crm.mongo.worktask.TaskEntity;
 import es.upm.api.adapter.out.crm.mongo.phonecall.PhoneCallEntity;
-import es.upm.api.domain.model.CallDirection;
-import es.upm.api.domain.model.CallReason;
-import es.upm.api.domain.model.Task;
-import es.upm.api.domain.model.Priority;
-import es.upm.api.domain.model.PhoneCall;
+import es.upm.api.adapter.out.crm.mongo.worktask.TaskEntity;
+import es.upm.api.domain.model.*;
 import es.upm.api.domain.model.external.EngagementSnapshot;
 import es.upm.api.domain.model.external.UserSnapshot;
 import jakarta.annotation.PostConstruct;

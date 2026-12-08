@@ -1,12 +1,11 @@
 package es.upm.api.functionaltests;
 
 import org.junit.jupiter.api.Test;
-
-import java.util.List;
-import java.util.Map;
+import org.springframework.http.MediaType;
 
 import java.time.Instant;
-import org.springframework.http.MediaType;
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,8 +27,8 @@ class PhoneCallResourceFT extends CrmResourceTestSupport {
     @Test
     void newContactIsStoredWithEmployeeAndCorrectedTime() {
         Instant beforeSave = Instant.ofEpochMilli(System.currentTimeMillis());
-        Call saved = create(Map.of("phoneNumber","611000001","contactName","Nuevo contacto",
-                "occurredAt","2026-01-20T12:15:00+01:00","reason","PAID_CONSULTATION","summary","Solicita cita"));
+        Call saved = create(Map.of("phoneNumber", "611000001", "contactName", "Nuevo contacto",
+                "occurredAt", "2026-01-20T12:15:00+01:00", "reason", "PAID_CONSULTATION", "summary", "Solicita cita"));
         Call read = reread(saved);
         assertThat(read.endedAt()).isBetween(beforeSave, Instant.now()).isEqualTo(saved.endedAt());
         assertThat(read.durationMinutes()).isEqualTo(java.time.Duration.between(
@@ -60,8 +59,8 @@ class PhoneCallResourceFT extends CrmResourceTestSupport {
                 .jsonPath("$[0].id").isEqualTo(LETTER)
                 .jsonPath("$[0].length()").isEqualTo(2)
                 .jsonPath("$[1]").doesNotExist();
-        Call read = reread(create(Map.of("phoneNumber","666123666",
-                "reason","EXISTING_ENGAGEMENT","summary","Llama por la herencia")));
+        Call read = reread(create(Map.of("phoneNumber", "666123666",
+                "reason", "EXISTING_ENGAGEMENT", "summary", "Llama por la herencia")));
         assertThat(read.customer().getId()).hasToString(CUSTOMER);
         assertThat(read.engagement().getId()).hasToString(LETTER);
         assertThat(read.engagement().getProcedureTitles()).containsExactly("Herencia");
@@ -78,12 +77,12 @@ class PhoneCallResourceFT extends CrmResourceTestSupport {
 
     @Test
     void searchesByPartialContactNameAndInclusiveCallDate() {
-        Call match = create(Map.of("phoneNumber","611000001","contactName","Ana Prueba CRM",
-                "occurredAt","2026-01-20T00:00:00+01:00","reason","OTHER","summary","Consulta"));
-        create(Map.of("phoneNumber","611000002","contactName","Ana Prueba CRM",
-                "occurredAt","2026-01-19T23:59:00+01:00","reason","OTHER","summary","Consulta"));
-        create(Map.of("phoneNumber","611000003","contactName","Otro contacto",
-                "occurredAt","2026-01-21T09:00:00+01:00","reason","OTHER","summary","Consulta"));
+        Call match = create(Map.of("phoneNumber", "611000001", "contactName", "Ana Prueba CRM",
+                "occurredAt", "2026-01-20T00:00:00+01:00", "reason", "OTHER", "summary", "Consulta"));
+        create(Map.of("phoneNumber", "611000002", "contactName", "Ana Prueba CRM",
+                "occurredAt", "2026-01-19T23:59:00+01:00", "reason", "OTHER", "summary", "Consulta"));
+        create(Map.of("phoneNumber", "611000003", "contactName", "Otro contacto",
+                "occurredAt", "2026-01-21T09:00:00+01:00", "reason", "OTHER", "summary", "Consulta"));
         http.get().uri("/phone-calls?client=prueba&fromDate=2026-01-20").headers(h -> h.setBearerAuth("staff"))
                 .exchange().expectStatus().isOk().expectBody(Call[].class).value(calls ->
                         assertThat(calls).extracting(Call::id).containsExactly(match.id()));
@@ -97,8 +96,8 @@ class PhoneCallResourceFT extends CrmResourceTestSupport {
                 followUp.put("assigneeMobile", mobile);
                 followUp.put("dueDate", "2027-01-17");
             }
-            Call call = reread(create(Map.of("phoneNumber","611000001","contactName","Nuevo","reason","OTHER",
-                    "summary","Solicita cita","task", followUp)));
+            Call call = reread(create(Map.of("phoneNumber", "611000001", "contactName", "Nuevo", "reason", "OTHER",
+                    "summary", "Solicita cita", "task", followUp)));
             if (mobile.equals("7")) {
                 assertThat(call.task()).isNull();
                 continue;
@@ -114,12 +113,12 @@ class PhoneCallResourceFT extends CrmResourceTestSupport {
 
     @Test
     void rejectsIncompleteFollowUpAndCustomerAsAssignee() {
-        for (var followUp : List.of(Map.of("description","Confirmar cita"), Map.of("description"," ", "reviewDate","2027-01-15"),
-                Map.of("description","Confirmar cita","reviewDate","2027-01-15","dueDate","2027-01-14"),
-                Map.of("description","Confirmar cita","assigneeMobile","666123666","reviewDate","2027-01-15"))) {
+        for (var followUp : List.of(Map.of("description", "Confirmar cita"), Map.of("description", " ", "reviewDate", "2027-01-15"),
+                Map.of("description", "Confirmar cita", "reviewDate", "2027-01-15", "dueDate", "2027-01-14"),
+                Map.of("description", "Confirmar cita", "assigneeMobile", "666123666", "reviewDate", "2027-01-15"))) {
             http.post().uri("/phone-calls").headers(h -> h.setBearerAuth("staff"))
-                    .contentType(MediaType.APPLICATION_JSON).body(callInput(Map.of("phoneNumber","611000001","contactName","Nuevo",
-                            "reason","OTHER","summary","Solicita cita","task",followUp)))
+                    .contentType(MediaType.APPLICATION_JSON).body(callInput(Map.of("phoneNumber", "611000001", "contactName", "Nuevo",
+                            "reason", "OTHER", "summary", "Solicita cita", "task", followUp)))
                     .exchange().expectStatus().isBadRequest();
         }
     }
@@ -127,11 +126,11 @@ class PhoneCallResourceFT extends CrmResourceTestSupport {
     @Test
     void rejectsPartialMobileAndUnrelatedLetter() {
         for (var body : List.of(
-                Map.of("phoneNumber","23","contactName","Nuevo","reason","OTHER","summary","Consulta"),
-                Map.of("phoneNumber","611000001","reason","OTHER","summary","Consulta"),
-                Map.of("phoneNumber","611000001","contactName","Nuevo","engagementId",LETTER,"reason","OTHER","summary","Consulta"),
-                Map.of("phoneNumber","666123666","engagementId",EMPLOYEE,
-                        "reason","OTHER","summary","Consulta"))) {
+                Map.of("phoneNumber", "23", "contactName", "Nuevo", "reason", "OTHER", "summary", "Consulta"),
+                Map.of("phoneNumber", "611000001", "reason", "OTHER", "summary", "Consulta"),
+                Map.of("phoneNumber", "611000001", "contactName", "Nuevo", "engagementId", LETTER, "reason", "OTHER", "summary", "Consulta"),
+                Map.of("phoneNumber", "666123666", "engagementId", EMPLOYEE,
+                        "reason", "OTHER", "summary", "Consulta"))) {
             http.post().uri("/phone-calls").headers(h -> h.setBearerAuth("staff"))
                     .contentType(MediaType.APPLICATION_JSON).body(callInput(body)).exchange().expectStatus().isBadRequest();
         }

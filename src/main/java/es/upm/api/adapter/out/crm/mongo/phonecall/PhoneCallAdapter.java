@@ -1,23 +1,23 @@
 package es.upm.api.adapter.out.crm.mongo.phonecall;
 
+import es.upm.api.adapter.out.crm.mongo.worktask.TaskEntity;
 import es.upm.api.domain.model.PhoneCall;
 import es.upm.api.domain.model.criteria.PhoneCallFindCriteria;
 import es.upm.api.domain.ports.out.crm.PhoneCallGateway;
 import es.upm.miw.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Repository;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
-import es.upm.api.adapter.out.crm.mongo.worktask.TaskEntity;
+import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
-import java.util.UUID;
 import java.util.Objects;
-import java.util.stream.Collectors;
+import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 @Repository
 @RequiredArgsConstructor

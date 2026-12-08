@@ -1,20 +1,22 @@
 package es.upm.api.domain.services;
 
-import es.upm.api.domain.model.*;
-import es.upm.api.domain.ports.out.crm.TaskGateway;
-import es.upm.api.domain.ports.out.user.UserFinder;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
-import java.time.Instant;
+import es.upm.api.domain.model.Task;
+import es.upm.api.domain.model.TaskStatus;
 import es.upm.api.domain.model.creation.TaskCreation;
-import es.upm.api.domain.ports.out.engagement.EngagementFinder;
-import es.upm.miw.exception.BadRequestException;
-import java.util.List;
-import java.util.UUID;
-import java.util.Objects;
 import es.upm.api.domain.model.creation.TaskUpdate;
 import es.upm.api.domain.model.external.EngagementSnapshot;
 import es.upm.api.domain.model.external.UserSnapshot;
+import es.upm.api.domain.ports.out.crm.TaskGateway;
+import es.upm.api.domain.ports.out.engagement.EngagementFinder;
+import es.upm.api.domain.ports.out.user.UserFinder;
+import es.upm.miw.exception.BadRequestException;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor

@@ -1,10 +1,13 @@
 package es.upm.api.domain.model.creation;
 
-import es.upm.miw.security.Validations;
-import es.upm.miw.exception.BadRequestException;
-import jakarta.validation.constraints.*;
-import java.time.LocalDate;
 import es.upm.api.domain.model.Priority;
+import es.upm.miw.exception.BadRequestException;
+import es.upm.miw.security.Validations;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+
+import java.time.LocalDate;
 
 public record TaskCreation(java.util.UUID customerId, java.util.UUID engagementId, String type,
                            @NotBlank String description, @Pattern(regexp = Validations.MOBILE) String assigneeMobile,
