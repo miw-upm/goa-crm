@@ -9,7 +9,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Document
-record DocumentRequestEntity(String id, String documentName, String requestedFrom, Instant requestedAt,
+public record DocumentRequestEntity(String id, String documentName, String requestedFrom, Instant requestedAt,
                              UserSnapshot customer, EngagementSnapshot engagement, FollowUp followUp) {
     static DocumentRequestEntity from(DocumentRequest request) {
         return new DocumentRequestEntity(request.id().toString(), request.documentName(), request.requestedFrom(), request.requestedAt(),
