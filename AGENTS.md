@@ -21,7 +21,7 @@ adapter/
     dtos/
     httperrors/
   out/
-    crm/mongo/phonecall/
+    crm/mongo/{phonecall,documentrequest}/
     engagement/feign/
     user/feign/
 configurations/
@@ -42,23 +42,20 @@ Cada paquete vacío contiene un `empty.txt`. Al añadir el primer fichero del pa
 
 ## Entrada HTTP
 
-`SystemResource` expone la información del servicio. Los futuros recursos de llamadas usarán el sufijo `Resource` y delegarán los casos de uso en `domain.services`. Los DTO específicos de HTTP se ubican en `adapter.in.resources.dtos` y la traducción de excepciones a respuestas HTTP en `httperrors`. Las reglas de acceso residen en `ResourceServerConfig`.
+`SystemResource` expone la información del servicio. Los recursos de llamadas, solicitudes de documentos y tareas delegan en los servicios de dominio. Los DTO específicos de HTTP se ubican en `adapter.in.resources.dtos` y la traducción de excepciones en `httperrors`. `ResourceServerConfig` configura la autenticación y los recursos declaran los roles con `@PreAuthorize`.
 
 ## Dominio y puertos
 
-El modelo actual contiene `PhoneCall`, `CallDirection` y `CallReason`. `PhoneCall` conserva el teléfono y el resumen de la conversación. La hora se puede corregir al registrar una llamada anterior. El empleado que la atendió se representa mediante `handledBy`; el alta deberá obtenerlo del usuario autenticado.
+- `PhoneCallService` identifica al cliente por el móvil completo al registrar la llamada. Un contacto nuevo requiere nombre. La dirección y el instante de inicio llegan en el alta; el servidor registra el final y el empleado autenticado.
+- `DocumentRequestService` valida que la hoja de encargo esté abierta y corresponda al cliente. Las referencias externas se conservan como `UserSnapshot` y `EngagementSnapshot`.
+- Una llamada puede contener un `FollowUp`. Cada solicitud de documento contiene uno. `TaskService` reúne ambos orígenes para consultar, completar y reasignar pendientes. `FollowUpFactory` resuelve el responsable durante el alta y la reasignación.
+- Los servicios acceden al exterior mediante interfaces de `domain.ports.out`. Los criterios de búsqueda se nombran con el sufijo `FindCriteria`.
+- Las precondiciones se comprueban al inicio del método, en cuanto se dispone de los datos. Si fallan, se lanza la excepción y el flujo normal continúa fuera del bloque condicional.
 
-`domain.model.external` contiene `UserSnapshot` y `EngagementSnapshot`. Las relaciones con el cliente y con la hoja de encargo son opcionales para poder registrar primeras llamadas.
+## Adaptadores de salida
 
-Los servicios coordinan los casos de uso mediante interfaces de `domain.ports.out`. Los criterios de búsqueda se nombran con el sufijo `FindCriteria`.
-
-## Adaptadores de salida previstos
-
-- `crm/mongo/phonecall` agrupará el adaptador de persistencia, la entidad y el repositorio de llamadas. Como en billing, el identificador es `UUID` en el dominio y se guardará como `String` en MongoDB. Los importes usan `BigDecimal` en el dominio y se persisten como `Decimal128` en MongoDB.
-- `user/feign` implementará el puerto de consulta de clientes, incluida la búsqueda por fragmento de móvil.
-- `engagement/feign` implementará el puerto de consulta de hojas de encargo.
-
-Estos paquetes están reservados para el siguiente incremento. La primera entrega contiene el modelo de llamadas y el arranque técnico.
+- `crm/mongo` agrupa los adaptadores y entidades de cada agregado. Los identificadores son `UUID` en el dominio y `String` en MongoDB. `FollowUpUpdates` aplica el cierre y la reasignación directamente al seguimiento embebido mediante actualizaciones condicionales.
+- `user/feign` consulta clientes y empleados. `engagement/feign` consulta las hojas de encargo abiertas.
 
 ## Pruebas
 

@@ -1,8 +1,6 @@
 package es.upm.api.domain.services;
 
-import es.upm.api.domain.model.CallDirection;
 import es.upm.api.domain.model.PhoneCall;
-import es.upm.api.domain.model.FollowUpStatus;
 import es.upm.api.domain.model.criteria.PhoneCallFindCriteria;
 import es.upm.api.domain.model.creation.PhoneCallCreation;
 import es.upm.api.domain.model.external.EngagementSnapshot;
@@ -39,49 +37,36 @@ public class PhoneCallService {
     }
 
     public PhoneCall create(PhoneCallCreation input, String employeeMobile) {
-        Instant endedAt = Instant.ofEpochMilli(System.currentTimeMillis());
-        PhoneCall call = PhoneCall.builder().id(UUID.randomUUID()).phoneNumber(input.phoneNumber()).endedAt(endedAt)
-                .occurredAt(input.occurredAt() == null ? endedAt : input.occurredAt())
-                .direction(input.direction() == null ? CallDirection.INCOMING : input.direction())
-                .reason(input.reason()).summary(input.summary().trim()).outcome(input.outcome())
-                .handledBy(users.readEmployee(employeeMobile)).build();
-        if (input.customerId() == null) {
-            if (!StringUtils.hasText(input.contactName()) || input.engagementId() != null) {
-                throw new BadRequestException("Un contacto nuevo requiere nombre y no tiene hoja de encargo.");
-            }
-            if (users.customerByMobile(input.phoneNumber()).isPresent()) {
-                throw new BadRequestException("El móvil pertenece a un cliente. Selecciónelo en el buscador.");
-            }
-            call.setContactName(input.contactName().trim());
-        } else {
-            UserSnapshot customer = users.readCustomer(input.customerId());
-            if (!input.phoneNumber().equals(customer.getMobile())) {
-                throw new BadRequestException("El móvil no coincide con el cliente seleccionado.");
-            }
-            call.setCustomer(customer);
-            call.setContactName(customer.fullName());
-            List<EngagementSnapshot> open = engagements.findOpen(customer);
-            if (input.engagementId() != null) {
-                call.setEngagement(open.stream().filter(letter -> input.engagementId().equals(letter.getId()))
-                        .findFirst().orElseThrow(() -> new BadRequestException("La hoja ya no está disponible para este cliente.")));
-            } else if (open.size() == 1) {
-                call.setEngagement(open.getFirst());
-            } else if (!open.isEmpty()) {
-                throw new BadRequestException("Seleccione una hoja de encargo.");
-            }
-        }
         if (input.followUp() != null) {
-            call.setFollowUp(followUps.create(input.followUp(), call.getHandledBy()));
+            input.followUp().validateDates();
         }
+        Instant endedAt = Instant.ofEpochMilli(System.currentTimeMillis());
+        UserSnapshot customer = users.customerByMobile(input.phoneNumber()).orElse(null);
+        if (customer == null && (!StringUtils.hasText(input.contactName()) || input.engagementId() != null)) {
+            throw new BadRequestException("Un contacto nuevo requiere nombre y no tiene hoja de encargo.");
+        }
+        EngagementSnapshot engagement = customer == null ? null : selectEngagement(engagements.findOpen(customer), input.engagementId());
+        var employee = users.readEmployee(employeeMobile);
+        PhoneCall call = PhoneCall.builder()
+                .id(UUID.randomUUID()).phoneNumber(input.phoneNumber())
+                .occurredAt(input.occurredAt()).endedAt(endedAt).direction(input.direction())
+                .reason(input.reason()).summary(input.summary().trim()).outcome(input.outcome())
+                .contactName(customer == null ? input.contactName().trim() : customer.fullName())
+                .handledBy(employee).customer(customer).engagement(engagement)
+                .followUp(input.followUp() == null ? null : followUps.create(input.followUp(), employee))
+                .build();
         return calls.create(call);
     }
 
-    public List<PhoneCall> findFollowUps(String employeeMobile, FollowUpStatus status) {
-        return calls.findFollowUps(users.readEmployee(employeeMobile).getId(), status);
-    }
-
-    public void resolve(UUID callId, String employeeMobile) {
-        calls.resolve(callId, users.readEmployee(employeeMobile).getId());
+    private EngagementSnapshot selectEngagement(List<EngagementSnapshot> open, UUID selectedId) {
+        if (selectedId == null && open.size() > 1) {
+            throw new BadRequestException("Seleccione una hoja de encargo.");
+        }
+        if (selectedId == null) {
+            return open.isEmpty() ? null : open.getFirst();
+        }
+        return open.stream().filter(letter -> selectedId.equals(letter.getId())).findFirst()
+                .orElseThrow(() -> new BadRequestException("La hoja ya no está disponible para este cliente."));
     }
 
     public List<PhoneCall> recentForCustomer(UUID customerId) {

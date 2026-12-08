@@ -17,6 +17,7 @@ public class TaskService {
     private final PhoneCallGateway calls;
     private final DocumentRequestGateway documents;
     private final UserFinder users;
+    private final FollowUpFactory followUps;
 
     public List<TaskRow> find(String mobile, FollowUpStatus status) {
         return findByAssignee(users.readEmployee(mobile).getId(), status);
@@ -30,8 +31,7 @@ public class TaskService {
     }
 
     public void reassign(TaskRow.Type type, UUID id, String assigneeMobile, String employeeMobile) {
-        var assignee = assigneeMobile.equals(employeeMobile)
-                ? users.readEmployee(employeeMobile) : users.readAssignableEmployee(assigneeMobile);
+        var assignee = followUps.resolveAssignee(assigneeMobile, users.readEmployee(employeeMobile));
         switch (type) {
             case PHONE_CALL -> calls.reassign(id, assignee);
             case DOCUMENT_REQUEST -> documents.reassign(id, assignee);

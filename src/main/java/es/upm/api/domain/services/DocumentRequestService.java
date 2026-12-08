@@ -21,6 +21,7 @@ public class DocumentRequestService {
     private final FollowUpFactory followUps;
 
     public DocumentRequest create(DocumentRequestCreation input, String employeeMobile) {
+        input.followUp().validateDates();
         var customer = users.readCustomer(input.customerId());
         var engagement = engagements.findOpen(customer).stream().filter(letter -> letter.getId().equals(input.engagementId()))
                 .findFirst().orElseThrow(() -> new BadRequestException("Seleccione una hoja de encargo abierta del cliente."));

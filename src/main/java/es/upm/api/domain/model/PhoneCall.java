@@ -1,6 +1,5 @@
 package es.upm.api.domain.model;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import es.upm.api.domain.model.external.EngagementSnapshot;
 import es.upm.api.domain.model.external.UserSnapshot;
 import jakarta.validation.constraints.NotBlank;
@@ -22,14 +21,11 @@ import java.util.UUID;
 public class PhoneCall {
     public static final ZoneId OFFICE_ZONE = ZoneId.of("Europe/Madrid");
 
-    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private UUID id;
 
-    @Builder.Default
     @NotNull
-    private Instant occurredAt = Instant.now();
+    private Instant occurredAt;
 
-    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Instant endedAt;
 
     @NotBlank
@@ -37,9 +33,8 @@ public class PhoneCall {
 
     private String contactName;
 
-    @Builder.Default
     @NotNull
-    private CallDirection direction = CallDirection.INCOMING;
+    private CallDirection direction;
 
     private CallReason reason;
 
@@ -49,13 +44,11 @@ public class PhoneCall {
     private String outcome;
     private FollowUp followUp;
 
-    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private UserSnapshot handledBy;
 
     private UserSnapshot customer;
     private EngagementSnapshot engagement;
 
-    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     public Long getDurationMinutes() {
         if (occurredAt == null || endedAt == null) {
             return null;

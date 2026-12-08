@@ -1,5 +1,6 @@
 package es.upm.api.adapter.out.crm.mongo.documentrequest;
 
+import es.upm.api.adapter.out.crm.mongo.FollowUpUpdates;
 import es.upm.api.domain.model.DocumentRequest;
 import es.upm.api.domain.model.FollowUpStatus;
 import es.upm.api.domain.ports.out.crm.DocumentRequestGateway;
@@ -18,6 +19,7 @@ import java.util.regex.Pattern;
 @Repository
 @RequiredArgsConstructor
 public class DocumentRequestAdapter implements DocumentRequestGateway {
+    private final FollowUpUpdates followUps;
     private final MongoTemplate mongo;
 
     public DocumentRequest create(DocumentRequest request) {
@@ -52,20 +54,10 @@ public class DocumentRequestAdapter implements DocumentRequestGateway {
 
     @Override
     public void reassign(UUID id, UserSnapshot assignee) {
-        Query pending = Query.query(Criteria.where("id").is(id.toString())
-                .and("followUp.assignee.id").ne(null).and("followUp.resolvedAt").is(null));
-        var result = mongo.updateFirst(pending, new Update().set("followUp.assignee", assignee), DocumentRequestEntity.class);
-        if (result.getMatchedCount() == 0) {
-            throw new NotFoundException("No se ha encontrado la tarea pendiente.");
-        }
+        followUps.reassign(DocumentRequestEntity.class, id, assignee);
     }
 
     public void receive(UUID id, UUID assigneeId) {
-        Criteria owned = Criteria.where("id").is(id.toString()).and("followUp.assignee.id").is(assigneeId);
-        Query pending = Query.query(owned).addCriteria(Criteria.where("followUp.resolvedAt").is(null));
-        var result = mongo.updateFirst(pending, new Update().currentDate("followUp.resolvedAt"), DocumentRequestEntity.class);
-        if (result.getMatchedCount() == 0 && !mongo.exists(Query.query(owned), DocumentRequestEntity.class)) {
-            throw new NotFoundException("Solicitud no asignada a este empleado.");
-        }
+        followUps.complete(DocumentRequestEntity.class, id, assigneeId, "Solicitud no asignada a este empleado.");
     }
 }

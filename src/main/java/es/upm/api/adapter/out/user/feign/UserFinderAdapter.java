@@ -46,16 +46,7 @@ public class UserFinderAdapter implements UserFinder {
     }
 
     @Override
-    public UserSnapshot readEmployee(String mobile) {
-        return readEmployee(mobile, List.of("ADMIN", "MANAGER", "LAWYER", "OPERATOR"));
-    }
-
-    @Override
-    public UserSnapshot readAssignableEmployee(String mobile) {
-        return readEmployee(mobile, List.of("MANAGER", "LAWYER", "OPERATOR"));
-    }
-
-    private UserSnapshot readEmployee(String mobile, List<String> roles) {
+    public UserSnapshot readEmployee(String mobile, List<String> roles) {
         GoaUserClient.User user;
         try {
             user = users.read(mobile);

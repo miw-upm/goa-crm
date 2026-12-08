@@ -12,7 +12,7 @@ import java.util.UUID;
 
 public record PhoneCallCreation(
         @NotBlank @Pattern(regexp = "(?:\\d{9}|\\+\\d{8,15})") String phoneNumber,
-        String contactName, UUID customerId, UUID engagementId, Instant occurredAt,
-        CallDirection direction, @NotNull CallReason reason, @NotBlank String summary, String outcome,
+        String contactName, UUID engagementId, @NotNull Instant occurredAt,
+        @NotNull CallDirection direction, @NotNull CallReason reason, @NotBlank String summary, String outcome,
         @Valid FollowUpCreation followUp) {
 }

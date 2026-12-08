@@ -2,6 +2,7 @@ package es.upm.api.configurations;
 
 import es.upm.api.adapter.out.crm.mongo.documentrequest.DocumentRequestEntity;
 import es.upm.api.adapter.out.crm.mongo.phonecall.PhoneCallEntity;
+import es.upm.api.domain.model.CallDirection;
 import es.upm.api.domain.model.CallReason;
 import es.upm.api.domain.model.FollowUp;
 import es.upm.api.domain.model.PhoneCall;
@@ -51,14 +52,14 @@ public class DatabaseSeederDev {
 
         this.mongo.insert(new PhoneCallEntity(PhoneCall.builder()
                 .id(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0000"))
-                .occurredAt(now.minus(5, ChronoUnit.MINUTES)).endedAt(now)
+                .direction(CallDirection.INCOMING).occurredAt(now.minus(5, ChronoUnit.MINUTES)).endedAt(now)
                 .contactName("Ana Martín").phoneNumber("699000001").handledBy(operator)
                 .reason(CallReason.POTENTIAL_ENGAGEMENT).summary("Solicita una primera cita de consulta.")
                 .followUp(new FollowUp("Confirmar la cita", admin6, today, today.plusDays(2), null))
                 .build()));
         this.mongo.insert(new PhoneCallEntity(PhoneCall.builder()
                 .id(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0001"))
-                .occurredAt(yesterday.minus(8, ChronoUnit.MINUTES)).endedAt(yesterday)
+                .direction(CallDirection.INCOMING).occurredAt(yesterday.minus(8, ChronoUnit.MINUTES)).endedAt(yesterday)
                 .contactName(customer.fullName()).phoneNumber(customer.getMobile()).handledBy(operator)
                 .customer(customer).engagement(engagement).reason(CallReason.EXISTING_ENGAGEMENT)
                 .summary("Pregunta por la documentación de la herencia.")
