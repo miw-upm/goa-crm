@@ -41,7 +41,7 @@ abstract class CrmResourceTestSupport {
     static final String EMPLOYEE = "00000000-0000-0000-0000-000000000002";
     static final String LETTER = "00000000-0000-0000-0000-000000000003";
     static final String CUSTOMER_JSON = """
-            {"id":"%s","firstName":"Ana","mobile":"666123666","role":"CUSTOMER","city":"Alcalá de Henares"}
+            {"id":"%s","firstName":"Ana","mobile":"666123666","role":"CUSTOMER","active":true,"city":"Alcalá de Henares"}
             """.formatted(CUSTOMER);
     record Call(UUID id, String contactName, UserSnapshot customer, EngagementSnapshot engagement,
                         Instant occurredAt, Instant endedAt, Long durationMinutes, UserSnapshot handledBy, Task task) {}
@@ -62,21 +62,60 @@ abstract class CrmResourceTestSupport {
 
     private static void remote(HttpExchange exchange) throws IOException {
         String path = exchange.getRequestURI().getPath();
-        String json = switch (path) {
-            case "/users" -> "[" + CUSTOMER_JSON + "]";
-            case "/users/" + CUSTOMER, "/users/666123666" -> CUSTOMER_JSON;
-            case "/users/6" -> """
-                    {"id":"%s","mobile":"6","firstName":"Operadora","role":"OPERATOR","active":true}
-                    """.formatted(EMPLOYEE);
-            case "/users/7" -> """
-                    {"id":"00000000-0000-0000-0000-000000000007","mobile":"7","firstName":"Letrada","role":"LAWYER","active":true}
-                    """;
+        String json = remoteBody(exchange, path);
+        send(exchange, json);
+    }
+
+    private static String remoteBody(HttpExchange exchange, String path) throws IOException {
+        return switch (path) {
+            case "/users/batch" -> {
+                var ids = new tools.jackson.databind.ObjectMapper().readValue(exchange.getRequestBody(), UUID[].class);
+                yield java.util.Arrays.stream(ids).map(id -> userBody("/users/" + id)).collect(java.util.stream.Collectors.joining(",", "[", "]"));
+            }
+            case "/users" -> {
+                String query = java.net.URLDecoder.decode(exchange.getRequestURI().getQuery(),
+                        StandardCharsets.UTF_8).toLowerCase(java.util.Locale.ROOT);
+                if (!query.contains("role=customer") || !query.contains("active=true")) yield "[]";
+                if (query.contains("cliente4")) yield "[{\"id\":\"aaaaaaaa-bbbb-cccc-dddd-eeeeffff0004\"}]";
+                yield query.matches(".*(23|666|ana).*") ? "[" + CUSTOMER_JSON + "]" : "[]";
+            }
+            case "/engagement-letters/" + LETTER, "/engagement-letters/aaaaaaaa-bbbb-cccc-dddd-eeeeffff0001" -> """
+                    {"id":"%s","legalProcedures":[{"title":"Herencia"}]}
+                    """.formatted(path.substring(path.lastIndexOf('/') + 1));
             case "/engagement-letters" -> """
                     [{"id":"%s","owner":{"id":"%s"},"legalProcedures":[{"title":"Herencia"}]},
                      {"id":"%s","owner":{"id":"%s"},"legalProcedures":[{"title":"Otro asunto"}]}]
                     """.formatted(LETTER, CUSTOMER, EMPLOYEE, EMPLOYEE);
+            default -> userBody(path);
+        };
+    }
+
+    private static String userBody(String path) {
+        return switch (path) {
+            case "/users/aaaaaaaa-bbbb-cccc-dddd-eeeeffff0004" -> """
+                    {"id":"aaaaaaaa-bbbb-cccc-dddd-eeeeffff0004","firstName":"cliente4","familyName":"Romero Navarro","mobile":"600000104","role":"CUSTOMER","active":true,"city":"Sevilla"}
+                    """;
+            case "/users/aaaaaaaa-bbbb-cccc-dddd-eeeeffff000c" -> """
+                    {"id":"aaaaaaaa-bbbb-cccc-dddd-eeeeffff000c","firstName":"Admin6","mobile":"6","role":"ADMIN"}
+                    """;
+            case "/users/aaaaaaaa-bbbb-cccc-dddd-eeeeffff000f" -> """
+                    {"id":"aaaaaaaa-bbbb-cccc-dddd-eeeeffff000f","firstName":"Operator1","mobile":"600000112","role":"OPERATOR"}
+                    """;
+            case "/users/" + CUSTOMER, "/users/666123666" -> CUSTOMER_JSON;
+            case "/users/666000000" -> """
+                    {"id":"00000000-0000-0000-0000-000000000008","mobile":"666000000","role":"CUSTOMER","active":false}
+                    """;
+            case "/users/6", "/users/" + EMPLOYEE -> """
+                    {"id":"%s","mobile":"6","firstName":"Operadora","role":"OPERATOR","active":true}
+                    """.formatted(EMPLOYEE);
+            case "/users/7", "/users/00000000-0000-0000-0000-000000000007" -> """
+                    {"id":"00000000-0000-0000-0000-000000000007","mobile":"7","firstName":"Letrada","role":"LAWYER","active":true}
+                    """;
             default -> "";
         };
+    }
+
+    private static void send(HttpExchange exchange, String json) throws IOException {
         byte[] body = json.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "application/json");
         int status = List.of("Bearer staff", "Bearer lawyer", "Bearer admin", "Bearer manager").contains(exchange.getRequestHeaders().getFirst("Authorization")) ? 200 : 401;

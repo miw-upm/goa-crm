@@ -119,6 +119,26 @@ class TaskResourceFT extends CrmResourceTestSupport {
             assertThat(tasks("PENDING", "lawyer")).anyMatch(row -> row.origin().id().equals(entry.getValue()));
             http.put().uri("/tasks/" + origin + "/complete").headers(h -> h.setBearerAuth("lawyer"))
                     .exchange().expectStatus().isNoContent();
+            var fields = Map.of("type", "Recurso", "description", "Preparar recurso", "priority", "HIGH",
+                    "assigneeMobile", "7", "reviewDate", "2027-02-01", "dueDate", "2027-02-03");
+            var url = "/tasks/team/" + origin;
+            for (String token : List.of("staff", "lawyer")) {
+                http.put().uri(url).headers(h -> h.setBearerAuth(token)).contentType(MediaType.APPLICATION_JSON)
+                        .body(Map.of("fields", fields)).exchange().expectStatus().isUnauthorized();
+            }
+            var before = java.util.Arrays.stream(tasks("COMPLETED", "lawyer"))
+                    .filter(row -> row.origin().id().equals(entry.getValue())).findFirst().orElseThrow().task();
+            var closedAt = before.createdAt().plusSeconds(5);
+            http.put().uri(url).headers(h -> h.setBearerAuth(supervisor)).contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("fields", fields, "resolvedAt", closedAt.toString(), "createdAt", Instant.EPOCH.toString()))
+                    .exchange().expectStatus().isNoContent();
+            var edited = java.util.Arrays.stream(tasks("COMPLETED", "lawyer"))
+                    .filter(row -> row.origin().id().equals(entry.getValue())).findFirst().orElseThrow().task();
+            assertThat(edited.createdAt()).isEqualTo(before.createdAt());
+            assertThat(edited.id()).isEqualTo(before.id());
+            assertThat(edited.description()).isEqualTo("Preparar recurso");
+            assertThat(edited.type()).isEqualTo("Recurso");
+            assertThat(edited.resolvedAt()).isEqualTo(closedAt);
             http.put().uri(path + "6").headers(h -> h.setBearerAuth(supervisor)).exchange().expectStatus().isNotFound();
         }
     }

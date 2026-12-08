@@ -21,7 +21,7 @@ adapter/
     dtos/
     httperrors/
   out/
-    crm/mongo/{phonecall,documentrequest}/
+    crm/mongo/{phonecall,worktask}/
     engagement/feign/
     user/feign/
 configurations/
@@ -53,8 +53,8 @@ Cada paquete vacío contiene un `empty.txt`. Al añadir el primer fichero del pa
 
 ## Adaptadores de salida
 
-- `crm/mongo` agrupa los adaptadores y entidades de cada agregado. Los identificadores son `UUID` en el dominio y `String` en MongoDB. `TaskUpdates` aplica el cierre y la reasignación directamente al seguimiento embebido mediante actualizaciones condicionales.
-- `user/feign` consulta clientes y empleados. `engagement/feign` consulta las hojas de encargo abiertas.
+- `crm/mongo` agrupa los adaptadores y entidades de cada agregado. Los identificadores son `UUID` en el dominio y `String` en MongoDB. `TaskUpdates` aplica el cierre y la reasignación sobre la tarea independiente o embebida mediante actualizaciones condicionales.
+- `user/feign` consulta clientes y empleados. `engagement/feign` consulta las hojas de encargo por ID y las abiertas de un cliente. Las entidades Mongo guardan solo los IDs externos. Los servicios resuelven esas referencias al leer, reutilizando cada resultado dentro de la petición.
 
 ## Pruebas
 

@@ -40,13 +40,14 @@ public class DatabaseSeederDev {
 
     private void seedDataBaseJava() {
         UserSnapshot operator = new UserSnapshot(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff000f"),
-                "Operator1", "Sánchez Pérez", "600000112", "Cádiz");
+                "Operator1", "Sánchez Pérez", "600000112", "Cádiz", "OPERATOR", true);
         UserSnapshot admin6 = new UserSnapshot(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff000c"),
-                "Admin6", null, "6", null);
+                "Admin6", null, "6", null, "ADMIN", true);
         UserSnapshot customer = new UserSnapshot(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0004"),
-                "cliente4", "Romero Navarro", "600000104", "Sevilla");
-        EngagementSnapshot engagement = new EngagementSnapshot(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0001"),
-                List.of("División de Herencia", "Herencia notarial"));
+                "cliente4", "Romero Navarro", "600000104", "Sevilla", "CUSTOMER", true);
+        EngagementSnapshot engagement = EngagementSnapshot.builder()
+                .id(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0001"))
+                .procedureTitles(List.of("División de Herencia", "Herencia notarial")).build();
         Instant now = Instant.now();
         LocalDate today = now.atZone(PhoneCall.OFFICE_ZONE).toLocalDate();
         Instant yesterday = now.minus(1, ChronoUnit.DAYS);

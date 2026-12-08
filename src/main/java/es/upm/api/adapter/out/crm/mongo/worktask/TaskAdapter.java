@@ -12,8 +12,6 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.UUID;
 import es.upm.api.domain.model.external.UserSnapshot;
-import java.util.Arrays;
-import java.util.regex.Pattern;
 
 @Repository
 @RequiredArgsConstructor
@@ -23,44 +21,48 @@ public class TaskAdapter implements TaskGateway {
 
     @Override
     public List<String> findTaskTypes() {
-        return mongo.findDistinct(new Query(), "task.type", TaskEntity.class, String.class);
+        return mongo.findDistinct(new Query(), "type", TaskEntity.class, String.class);
     }
 
     public Task create(Task request) {
-        return mongo.insert(new TaskEntity(request)).task();
+        mongo.insert(new TaskEntity(request));
+        return request;
     }
 
     public Task read(UUID id) {
         var entity = mongo.findById(id.toString(), TaskEntity.class);
         if (entity == null) throw new NotFoundException("Tarea no encontrada.");
-        return entity.task();
+        return entity.toDomain();
     }
 
-    public List<Task> find(TaskStatus status, UUID assigneeId, String client) {
+    public List<Task> find(TaskStatus status, UUID assigneeId, List<UUID> customerIds) {
         Query query = new Query();
-        if (assigneeId != null) query.addCriteria(Criteria.where("task.assignee.id").is(assigneeId));
-        if (client != null && !client.isBlank()) {
-            var words = Arrays.stream(client.trim().split("\\s+"))
-                    .map(word -> Pattern.compile(Pattern.quote(word), Pattern.CASE_INSENSITIVE))
-                    .map(pattern -> new Criteria().orOperator(Criteria.where("task.customer.firstName").regex(pattern),
-                            Criteria.where("task.customer.familyName").regex(pattern)))
-                    .toList();
-            query.addCriteria(new Criteria().andOperator(words));
+        if (assigneeId != null) query.addCriteria(Criteria.where("assigneeId").is(assigneeId.toString()));
+        if (customerIds != null) {
+            query.addCriteria(Criteria.where("customerId").in(customerIds.stream().map(UUID::toString).toList()));
         }
         switch (status) {
-            case PENDING -> query.addCriteria(Criteria.where("task.resolvedAt").is(null));
-            case COMPLETED -> query.addCriteria(Criteria.where("task.resolvedAt").ne(null));
+            case PENDING -> query.addCriteria(Criteria.where("resolvedAt").is(null));
+            case COMPLETED -> query.addCriteria(Criteria.where("resolvedAt").ne(null));
             case ALL -> { }
         }
-        return mongo.find(query, TaskEntity.class).stream().map(TaskEntity::task).toList();
+        return mongo.find(query, TaskEntity.class).stream().map(TaskEntity::toDomain).toList();
+    }
+
+    @Override
+    public void updateTask(UUID id, Task task) {
+        if (!id.equals(task.id()) || mongo.findAndReplace(Query.query(Criteria.where("id").is(id.toString())),
+                new TaskEntity(task)) == null) {
+            throw new NotFoundException("Tarea no encontrada.");
+        }
     }
 
     @Override
     public void reassign(UUID id, UserSnapshot assignee) {
-        updates.reassign(TaskEntity.class, id, assignee);
+        updates.reassign(TaskEntity.class, "", id, assignee);
     }
 
     public void complete(UUID id, UUID assigneeId) {
-        updates.complete(TaskEntity.class, id, assigneeId, "Tarea no asignada a este empleado.");
+        updates.complete(TaskEntity.class, "", id, assigneeId, "Tarea no asignada a este empleado.");
     }
 }

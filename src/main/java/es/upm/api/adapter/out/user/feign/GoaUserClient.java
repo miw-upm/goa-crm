@@ -8,15 +8,13 @@ import java.util.UUID;
 
 @FeignClient(name = "goa-user")
 interface GoaUserClient {
-    record User(UUID id, String firstName, String familyName, String mobile, String role, String city, Boolean active) {
-        UserSnapshot snapshot() {
-            return new UserSnapshot(id, firstName, familyName, mobile, "CUSTOMER".equals(role) ? city : null);
-        }
-    }
-
     @GetMapping("/users")
-    List<User> find(@RequestParam("customer") String mobile);
+    List<UserSnapshot> find(@RequestParam("customer") String customer, @RequestParam("role") String role,
+                            @RequestParam("active") boolean active);
 
-    @GetMapping("/users/{key}")
-    User read(@PathVariable("key") String key);
+    @PostMapping("/users/batch")
+    List<UserSnapshot> readByIds(@RequestBody List<UUID> ids);
+
+    @GetMapping("/users/{idOrMobile}")
+    UserSnapshot read(@PathVariable("idOrMobile") String idOrMobile);
 }

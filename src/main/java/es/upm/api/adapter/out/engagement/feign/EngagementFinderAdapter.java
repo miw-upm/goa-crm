@@ -6,6 +6,7 @@ import es.upm.api.domain.ports.out.engagement.EngagementFinder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import java.util.List;
+import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
@@ -13,11 +14,14 @@ public class EngagementFinderAdapter implements EngagementFinder {
     private final GoaEngagementClient engagements;
 
     @Override
+    public EngagementSnapshot readById(UUID id) {
+        return engagements.read(id);
+    }
+
+    @Override
     public List<EngagementSnapshot> findOpen(UserSnapshot customer) {
         return engagements.find(customer.getMobile(), true, false).stream()
                 .filter(letter -> letter.includes(customer.getId()))
-                .map(letter -> new EngagementSnapshot(letter.id(), letter.legalProcedures().stream()
-                        .map(GoaEngagementClient.Procedure::title).toList()))
                 .toList();
     }
 }

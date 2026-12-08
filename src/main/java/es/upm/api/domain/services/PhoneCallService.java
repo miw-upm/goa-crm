@@ -23,6 +23,7 @@ public class PhoneCallService {
     private final TaskFactory taskFactory;
     private final PhoneCallGateway calls;
     private final UserFinder users;
+    private final CrmReferences references;
     private final EngagementFinder engagements;
 
     public List<UserSnapshot> customers(String fragment) {
@@ -72,14 +73,15 @@ public class PhoneCallService {
     }
 
     public List<PhoneCall> recentForCustomer(UUID customerId) {
-        return calls.recentForCustomer(customerId);
+        return references.resolveCalls(calls.recentForCustomer(customerId));
     }
 
     public PhoneCall read(UUID id) {
-        return calls.read(id);
+        return references.resolve(calls.read(id));
     }
 
     public List<PhoneCall> findRecent(PhoneCallFindCriteria criteria) {
-        return calls.findRecent(criteria);
+        var ids = StringUtils.hasText(criteria.client()) ? users.findIds(criteria.client().trim()) : null;
+        return references.resolveCalls(calls.findRecent(criteria, ids));
     }
 }

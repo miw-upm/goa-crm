@@ -10,7 +10,8 @@ public interface TaskGateway {
     List<String> findTaskTypes();
     Task create(Task request);
     Task read(UUID id);
-    List<Task> find(TaskStatus status, UUID assigneeId, String client);
+    List<Task> find(TaskStatus status, UUID assigneeId, List<UUID> customerIds);
+    void updateTask(UUID id, Task task);
     void reassign(UUID id, UserSnapshot assignee);
     void complete(UUID id, UUID assigneeId);
 }

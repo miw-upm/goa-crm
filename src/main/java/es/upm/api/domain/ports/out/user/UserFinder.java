@@ -7,6 +7,9 @@ import java.util.UUID;
 
 public interface UserFinder {
     List<UserSnapshot> findCustomers(String mobile);
+    List<UserSnapshot> readByIds(List<UUID> ids);
+    UserSnapshot readById(UUID id);
+    List<UUID> findIds(String client);
     UserSnapshot readCustomer(UUID id);
     Optional<UserSnapshot> customerByMobile(String mobile);
     UserSnapshot readEmployee(String mobile, List<String> roles);

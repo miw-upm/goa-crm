@@ -43,12 +43,22 @@ class PhoneCallResourceFT extends CrmResourceTestSupport {
     }
 
     @Test
+    void inactiveCustomerCannotBeRegisteredAsNewContact() {
+        var input = callInput(Map.of("phoneNumber", "666000000", "contactName", "Contacto",
+                "reason", "EXISTING_ENGAGEMENT", "summary", "Llamada"));
+        http.post().uri("/phone-calls").headers(h -> h.setBearerAuth("staff")).body(input)
+                .exchange().expectStatus().isBadRequest();
+    }
+
+    @Test
     void existingCustomerIsFoundByFragmentAndLinkedToTheirOpenLetter() {
         http.get().uri("/phone-calls/customers?mobile=23").headers(h -> h.setBearerAuth("staff"))
                 .exchange().expectStatus().isOk().expectBody().jsonPath("$[0].id").isEqualTo(CUSTOMER)
                 .jsonPath("$[0].city").isEqualTo("Alcalá de Henares");
         http.get().uri("/phone-calls/customers/" + CUSTOMER + "/engagements").headers(h -> h.setBearerAuth("staff"))
                 .exchange().expectStatus().isOk().expectBody().jsonPath("$[0].procedureTitles[0]").isEqualTo("Herencia")
+                .jsonPath("$[0].id").isEqualTo(LETTER)
+                .jsonPath("$[0].length()").isEqualTo(2)
                 .jsonPath("$[1]").doesNotExist();
         Call read = reread(create(Map.of("phoneNumber","666123666",
                 "reason","EXISTING_ENGAGEMENT","summary","Llama por la herencia")));

@@ -2,6 +2,7 @@ package es.upm.api.adapter.out.crm.mongo.phonecall;
 
 import es.upm.api.adapter.out.crm.mongo.TaskUpdates;
 import es.upm.api.domain.model.PhoneCall;
+import es.upm.api.domain.model.Task;
 import es.upm.api.domain.model.TaskStatus;
 import es.upm.api.domain.model.criteria.PhoneCallFindCriteria;
 import es.upm.api.domain.ports.out.crm.PhoneCallGateway;
@@ -12,6 +13,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
+import es.upm.api.adapter.out.crm.mongo.worktask.TaskEntity;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
@@ -33,7 +36,7 @@ public class PhoneCallAdapter implements PhoneCallGateway {
 
     @Override
     public List<PhoneCall> recentForCustomer(UUID customerId) {
-        return repository.findTop2ByCustomer_IdOrderByOccurredAtDescIdDesc(customerId).stream()
+        return repository.findTop2ByCustomerIdOrderByOccurredAtDescIdDesc(customerId.toString()).stream()
                 .map(PhoneCallEntity::toDomain).toList();
     }
 
@@ -45,17 +48,18 @@ public class PhoneCallAdapter implements PhoneCallGateway {
 
     @Override
     public PhoneCall create(PhoneCall call) {
-        return repository.insert(new PhoneCallEntity(call)).toDomain();
+        repository.insert(new PhoneCallEntity(call));
+        return call;
     }
 
     @Override
-    public List<PhoneCall> findTasks(UUID employeeId, TaskStatus status, String client) {
+    public List<PhoneCall> findTasks(UUID employeeId, TaskStatus status, String client, List<UUID> customerIds) {
         Criteria criteria = Criteria.where("task").ne(null);
-        if (employeeId != null) criteria.and("task.assignee.id").is(employeeId);
+        if (employeeId != null) criteria.and("task.assigneeId").is(employeeId.toString());
         if (StringUtils.hasText(client)) {
             var words = java.util.Arrays.stream(client.trim().split("\\s+"))
                     .map(word -> Criteria.where("contactName").regex(Pattern.quote(word), "i")).toList();
-            criteria.andOperator(words);
+            criteria.orOperator(knownCustomers(customerIds), new Criteria().andOperator(words));
         }
         switch (status) {
             case PENDING -> criteria.and("task.resolvedAt").is(null);
@@ -67,23 +71,37 @@ public class PhoneCallAdapter implements PhoneCallGateway {
     }
 
     @Override
+    public void updateTask(UUID id, Task task) {
+        Query query = Query.query(Criteria.where("id").is(id.toString()).and("task.id").is(task.id().toString()));
+        if (mongoTemplate.updateFirst(query, new Update().set("task", new TaskEntity(task)), PhoneCallEntity.class)
+                .getMatchedCount() == 0) {
+            throw new NotFoundException("Tarea no encontrada.");
+        }
+    }
+
+    @Override
     public void reassign(UUID id, UserSnapshot assignee) {
-        updates.reassign(PhoneCallEntity.class, id, assignee);
+        updates.reassign(PhoneCallEntity.class, "task.", id, assignee);
     }
 
     @Override
     public void resolve(UUID callId, UUID employeeId) {
-        updates.complete(PhoneCallEntity.class, callId, employeeId, "No se ha encontrado un seguimiento asignado a este empleado.");
+        updates.complete(PhoneCallEntity.class, "task.", callId, employeeId, "No se ha encontrado un seguimiento asignado a este empleado.");
+    }
+
+    private Criteria knownCustomers(List<UUID> ids) {
+        return Criteria.where("customerId").in(ids.stream().map(UUID::toString).toList());
     }
 
     @Override
-    public List<PhoneCall> findRecent(PhoneCallFindCriteria criteria) {
+    public List<PhoneCall> findRecent(PhoneCallFindCriteria criteria, List<UUID> customerIds) {
         Query query = new Query();
         if (criteria.fromDate() != null) {
             query.addCriteria(Criteria.where("occurredAt").gte(criteria.fromDate().atStartOfDay(PhoneCall.OFFICE_ZONE).toInstant()));
         }
         if (StringUtils.hasText(criteria.client())) {
-            query.addCriteria(Criteria.where("contactName").regex(Pattern.quote(criteria.client().trim()), "i"));
+            query.addCriteria(new Criteria().orOperator(knownCustomers(customerIds),
+                    Criteria.where("contactName").regex(Pattern.quote(criteria.client().trim()), "i")));
         }
         query.with(Sort.by(Sort.Direction.DESC, "occurredAt", "id")).limit(50);
         return mongoTemplate.find(query, PhoneCallEntity.class).stream().map(PhoneCallEntity::toDomain).toList();

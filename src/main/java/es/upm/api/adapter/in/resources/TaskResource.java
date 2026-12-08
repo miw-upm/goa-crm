@@ -9,6 +9,7 @@ import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
 import es.upm.api.domain.services.TaskService;
+import es.upm.api.domain.model.creation.TaskUpdate;
 import org.springframework.http.HttpStatus;
 
 @RestController
@@ -28,6 +29,14 @@ public class TaskResource {
     public List<TaskRow> team(@RequestParam(defaultValue = "PENDING") TaskStatus status,
                               @RequestParam(required = false) UUID employeeId) {
         return service.findByAssignee(employeeId, status);
+    }
+
+    @PutMapping("/team/{type}/{id}")
+    @PreAuthorize(Security.ADMIN_MANAGER)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void update(@PathVariable TaskRow.Type type, @PathVariable UUID id,
+                       @jakarta.validation.Valid @RequestBody TaskUpdate input, Principal employee) {
+        service.update(type, id, input, employee.getName());
     }
 
     @PutMapping("/team/{type}/{id}/assignee")

@@ -3,12 +3,41 @@ package es.upm.api.functionaltests;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 
+import org.bson.Document;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.mongodb.core.MongoTemplate;
+
+import static com.mongodb.client.model.Filters.eq;
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import es.upm.api.domain.model.PhoneCall;
 
 class WorkTaskResourceFT extends CrmResourceTestSupport {
+    @Autowired MongoTemplate mongo;
+
+    @Test
+    void externalReferencesAreStoredOnlyAsStringIds() {
+        var fields = Map.of("description", "Confirmar cita", "reviewDate", "2027-01-15");
+        Call call = create(Map.of("phoneNumber", "666123666", "reason", "EXISTING_ENGAGEMENT",
+                "engagementId", LETTER, "summary", "Consulta", "task", fields));
+        var stored = mongo.getCollection("phoneCallEntity").find(eq("_id", call.id().toString())).first();
+        assertThat(stored).containsEntry("customerId", CUSTOMER).containsEntry("handledById", EMPLOYEE)
+                .containsEntry("engagementId", LETTER).doesNotContainKeys("customer", "handledBy", "engagement", "contactName");
+        assertThat(stored.get("task", Document.class)).containsEntry("assigneeId", EMPLOYEE)
+                .containsEntry("customerId", CUSTOMER).containsEntry("engagementId", LETTER)
+                .doesNotContainKeys("assignee", "customer", "engagement");
+        var independent = mongo.getCollection("taskEntity").find(eq("_id", "aaaaaaaa-bbbb-cccc-dddd-eeeeffff0002")).first();
+        assertThat(independent).containsEntry("type", "Documento").containsKeys("assigneeId", "customerId", "engagementId")
+                .doesNotContainKeys("task", "assignee", "customer", "engagement");
+        var result = reread(call);
+        assertThat(result.customer().getFirstName()).isEqualTo("Ana");
+        assertThat(result.handledBy().getMobile()).isEqualTo("6");
+        assertThat(result.task().engagement().getProcedureTitles()).containsExactly("Herencia");
+    }
+
     @Test
     void tasksWithoutEngagementAreSortedByPriorityThenReviewDate() {
         var today = LocalDate.now(PhoneCall.OFFICE_ZONE);
