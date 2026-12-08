@@ -1,7 +1,6 @@
 package es.upm.api.domain.services;
 
 import es.upm.api.domain.model.CallDirection;
-import es.upm.api.domain.model.CallFollowUp;
 import es.upm.api.domain.model.PhoneCall;
 import es.upm.api.domain.model.FollowUpStatus;
 import es.upm.api.domain.model.criteria.PhoneCallFindCriteria;
@@ -23,6 +22,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class PhoneCallService {
+    private final FollowUpFactory followUps;
     private final PhoneCallGateway calls;
     private final UserFinder users;
     private final EngagementFinder engagements;
@@ -71,13 +71,7 @@ public class PhoneCallService {
             }
         }
         if (input.followUp() != null) {
-            var followUp = input.followUp();
-            if (followUp.dueDate() != null && followUp.dueDate().isBefore(followUp.followUpDate())) {
-                throw new BadRequestException("La fecha límite debe ser igual o posterior a la fecha de seguimiento.");
-            }
-            UserSnapshot assignee = followUp.assigneeMobile() == null || employeeMobile.equals(followUp.assigneeMobile())
-                    ? call.getHandledBy() : users.readAssignableEmployee(followUp.assigneeMobile());
-            call.setFollowUp(new CallFollowUp(followUp.task().trim(), assignee, followUp.followUpDate(), followUp.dueDate(), null));
+            call.setFollowUp(followUps.create(input.followUp(), call.getHandledBy()));
         }
         return calls.create(call);
     }
@@ -88,6 +82,10 @@ public class PhoneCallService {
 
     public void resolve(UUID callId, String employeeMobile) {
         calls.resolve(callId, users.readEmployee(employeeMobile).getId());
+    }
+
+    public PhoneCall read(UUID id) {
+        return calls.read(id);
     }
 
     public List<PhoneCall> findRecent(PhoneCallFindCriteria criteria) {

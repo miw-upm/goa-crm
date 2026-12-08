@@ -35,6 +35,11 @@ public class PhoneCallResource {
         return service.findRecent(criteria);
     }
 
+    @GetMapping("/{id}")
+    public PhoneCall read(@PathVariable UUID id) {
+        return service.read(id);
+    }
+
     @GetMapping("/pending")
     public List<PhoneCall> findFollowUps(Principal employee, @RequestParam(defaultValue = "PENDING") FollowUpStatus status) {
         return service.findFollowUps(employee.getName(), status);

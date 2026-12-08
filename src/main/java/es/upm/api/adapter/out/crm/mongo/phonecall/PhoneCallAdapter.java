@@ -26,6 +26,11 @@ public class PhoneCallAdapter implements PhoneCallGateway {
     private final MongoTemplate mongoTemplate;
 
     @Override
+    public PhoneCall read(UUID id) {
+        return repository.findById(id.toString()).orElseThrow(() -> new NotFoundException("Llamada no encontrada.")).toDomain();
+    }
+
+    @Override
     public PhoneCall create(PhoneCall call) {
         return repository.insert(new PhoneCallEntity(call)).toDomain();
     }

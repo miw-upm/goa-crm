@@ -9,6 +9,7 @@ import java.util.UUID;
 public interface PhoneCallGateway {
     List<PhoneCall> findFollowUps(UUID employeeId, FollowUpStatus status);
     void resolve(UUID callId, UUID employeeId);
+    PhoneCall read(UUID id);
     PhoneCall create(PhoneCall call);
     List<PhoneCall> findRecent(PhoneCallFindCriteria criteria);
 }

@@ -22,7 +22,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
-import es.upm.api.domain.model.CallFollowUp;
+import es.upm.api.domain.model.FollowUp;
+import es.upm.api.domain.model.TaskRow;
+import es.upm.api.domain.model.DocumentRequest;
 import es.upm.api.domain.model.external.EngagementSnapshot;
 import es.upm.api.domain.model.external.UserSnapshot;
 import java.time.Instant;
@@ -43,7 +45,7 @@ class PhoneCallResourceFT {
             {"id":"%s","firstName":"Ana","mobile":"666123666","role":"CUSTOMER","city":"Alcalá de Henares"}
             """.formatted(CUSTOMER);
     private record Call(UUID id, String contactName, UserSnapshot customer, EngagementSnapshot engagement,
-                        Instant occurredAt, Instant endedAt, Long durationMinutes, UserSnapshot handledBy, CallFollowUp followUp) {}
+                        Instant occurredAt, Instant endedAt, Long durationMinutes, UserSnapshot handledBy, FollowUp followUp) {}
     private static HttpServer peers;
 
     @Autowired private RestTestClient http;
@@ -207,6 +209,48 @@ class PhoneCallResourceFT {
     private Call[] followUps(String token, String query) {
         return http.get().uri("/phone-calls/pending" + query).headers(h -> h.setBearerAuth(token)).exchange()
                 .expectStatus().isOk().expectBody(Call[].class).returnResult().getResponseBody();
+    }
+
+    @Test
+    void documentRequestAndPhoneCallAppearInTheSameTaskList() {
+        Call call = create(Map.of("phoneNumber","611000001","contactName","Nuevo","reason","OTHER","summary","Consulta",
+                "direction","OUTGOING","followUp", Map.of("task","Llamar de nuevo","followUpDate","2027-01-16")));
+        Map<String, Object> input = new java.util.HashMap<>(Map.of("customerId", CUSTOMER, "engagementId", LETTER,
+                "documentName", "Nota simple", "requestedFrom", "Registro de la Propiedad",
+                "followUp", Map.of("task", "Reclamar nota simple", "followUpDate", "2027-01-15")));
+        var request = http.post().uri("/document-requests").headers(h -> h.setBearerAuth("staff"))
+                .contentType(MediaType.APPLICATION_JSON).body(input).exchange().expectStatus().is2xxSuccessful()
+                .expectBody(DocumentRequest.class).returnResult().getResponseBody();
+        assertThat(request.customer().getId()).hasToString(CUSTOMER);
+        assertThat(request.engagement().getId()).hasToString(LETTER);
+        assertThat(request.requestedAt()).isNotNull();
+
+        TaskRow[] rows = tasks("PENDING", "staff");
+        assertThat(rows).filteredOn(row -> row.origin().id().equals(call.id()) || row.origin().id().equals(request.id()))
+                .extracting(row -> row.origin().title()).containsExactly("Petición de documento oficial", "Llamada saliente");
+        http.get().uri("/phone-calls/" + call.id()).headers(h -> h.setBearerAuth("staff")).exchange()
+                .expectStatus().isOk().expectBody().jsonPath("$.summary").isEqualTo("Consulta");
+        String complete = "/tasks/DOCUMENT_REQUEST/" + request.id() + "/complete";
+        given(decoder.decode("lawyer")).willReturn(Jwt.withTokenValue("lawyer").header("alg","RS256")
+                .subject("7").claim("roles","lawyer").build());
+        assertThat(tasks("ALL","lawyer")).noneMatch(row -> row.origin().id().equals(request.id()));
+        http.put().uri(complete).headers(h -> h.setBearerAuth("lawyer")).exchange().expectStatus().isNotFound();
+        http.put().uri(complete).headers(h -> h.setBearerAuth("staff")).exchange().expectStatus().isNoContent();
+        var received = http.get().uri("/document-requests/" + request.id()).headers(h -> h.setBearerAuth("staff")).exchange()
+                .expectStatus().isOk().expectBody(DocumentRequest.class).returnResult().getResponseBody();
+        assertThat(received.followUp().resolvedAt()).isNotNull();
+        assertThat(tasks("PENDING","staff")).noneMatch(row -> row.origin().id().equals(request.id()));
+        assertThat(tasks("COMPLETED","staff")).anyMatch(row -> row.origin().id().equals(request.id()));
+        http.get().uri("/document-requests?status=COMPLETED").headers(h -> h.setBearerAuth("staff"))
+                .exchange().expectStatus().isOk().expectBody().jsonPath("$[0].receivedAt").isNotEmpty();
+        input.put("engagementId", EMPLOYEE);
+        http.post().uri("/document-requests").headers(h -> h.setBearerAuth("staff"))
+                .contentType(MediaType.APPLICATION_JSON).body(input).exchange().expectStatus().isBadRequest();
+    }
+
+    private TaskRow[] tasks(String status, String token) {
+        return http.get().uri("/tasks?status=" + status).headers(h -> h.setBearerAuth(token)).exchange()
+                .expectStatus().isOk().expectBody(TaskRow[].class).returnResult().getResponseBody();
     }
 
     private Call create(Map<String,?> input) {
