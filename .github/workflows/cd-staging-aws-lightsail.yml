@@ -65,7 +65,7 @@ jobs:
             set -e
             printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
             
-            docker pull ghcr.io/${{ env.REPOSITORY }}@${{ steps.image.outputs.digest }}
+            docker pull ghcr.io/${{ env.REPOSITORY }}:latest
             docker rm -f ${{ env.ARTIFACT }} || true
             docker run -d \
               --name ${{ env.ARTIFACT }} \
@@ -78,7 +78,7 @@ jobs:
               -e BASE_URL="https://goa.miwupm.es" \
               -e API_CLIENT_ID \
               -e API_CLIENT_SECRET \
-              ghcr.io/${{ env.REPOSITORY }}@${{ steps.image.outputs.digest }}
+              ghcr.io/${{ env.REPOSITORY }}:latest
             
             echo "⏳ Esperando a que se levante"      
             for i in $(seq 1 18); do  # 3 minutos
