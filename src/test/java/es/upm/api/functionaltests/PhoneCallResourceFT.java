@@ -42,6 +42,29 @@ class PhoneCallResourceFT extends CrmResourceTestSupport {
     }
 
     @Test
+    void pastCallKeepsBothTimesAndCreatesItsTaskAtRegistration() {
+        var beforeSave = Instant.ofEpochMilli(System.currentTimeMillis());
+        var saved = create(Map.of("phoneNumber", "611000001", "contactName", "Ana", "reason", "OTHER",
+                "summary", "Consulta", "occurredAt", "2025-01-20T23:55:00Z", "endedAt", "2025-01-21T00:05:00Z",
+                "task", Map.of("description", "Confirmar", "reviewDate", "2027-01-15")));
+        var read = reread(saved);
+        assertThat(read.occurredAt()).isEqualTo(Instant.parse("2025-01-20T23:55:00Z"));
+        assertThat(read.endedAt()).isEqualTo(Instant.parse("2025-01-21T00:05:00Z"));
+        assertThat(read.durationMinutes()).isEqualTo(10L);
+        assertThat(read.task().createdAt()).isBetween(beforeSave, Instant.now());
+    }
+
+    @Test
+    void rejectsCallEndingBeforeStartOrInTheFuture() {
+        for (String end : List.of("2025-01-20T09:59:00Z", Instant.now().plusSeconds(3600).toString())) {
+            var input = callInput(Map.of("phoneNumber", "611000001", "contactName", "Ana", "reason", "OTHER",
+                    "summary", "Consulta", "occurredAt", "2025-01-20T10:00:00Z", "endedAt", end));
+            http.post().uri("/phone-calls").headers(h -> h.setBearerAuth("staff"))
+                    .contentType(MediaType.APPLICATION_JSON).body(input).exchange().expectStatus().isBadRequest();
+        }
+    }
+
+    @Test
     void inactiveCustomerCannotBeRegisteredAsNewContact() {
         var input = callInput(Map.of("phoneNumber", "666000000", "contactName", "Contacto",
                 "reason", "EXISTING_ENGAGEMENT", "summary", "Llamada"));

@@ -41,7 +41,11 @@ public class PhoneCallService {
         if (input.task() != null) {
             input.task().validateDates();
         }
-        Instant endedAt = Instant.ofEpochMilli(System.currentTimeMillis());
+        Instant registeredAt = Instant.ofEpochMilli(System.currentTimeMillis());
+        Instant endedAt = input.endedAt() == null ? registeredAt : input.endedAt();
+        if (endedAt.isBefore(input.occurredAt()) || endedAt.isAfter(registeredAt)) {
+            throw new BadRequestException("El fin de la llamada debe estar entre el inicio y el momento actual.");
+        }
         UserSnapshot customer = users.customerByMobile(input.phoneNumber()).orElse(null);
         if (customer == null && (!StringUtils.hasText(input.contactName()) || input.engagementId() != null)) {
             throw new BadRequestException("Un contacto nuevo requiere nombre y no tiene hoja de encargo.");
@@ -56,7 +60,7 @@ public class PhoneCallService {
                 .handledBy(employee).customer(customer).engagement(engagement)
                 .build();
         if (input.task() != null) {
-            call.setTask(taskFactory.create(input.task(), "Llamada telefónica", employee, endedAt, customer, engagement));
+            call.setTask(taskFactory.create(input.task(), "Llamada telefónica", employee, registeredAt, customer, engagement));
         }
         return calls.create(call);
     }
