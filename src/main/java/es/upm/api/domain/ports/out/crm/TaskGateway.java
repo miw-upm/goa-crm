@@ -16,7 +16,7 @@ public interface TaskGateway {
 
     List<Task> find(TaskStatus status, UUID assigneeId, List<UUID> customerIds);
 
-    void updateTask(UUID id, Task task);
+    void updateTask(Task task, UUID previousAssigneeId);
 
     void reassign(UUID id, UserSnapshot assignee);
 

@@ -40,6 +40,27 @@ class TaskResourceFT extends CrmResourceTestSupport {
     }
 
     @Test
+    void assigneeCanEditAndTransferTheTask() {
+        given(decoder.decode("lawyer")).willReturn(Jwt.withTokenValue("lawyer").header("alg", "RS256")
+                .subject("7").claim("roles", "lawyer").build());
+        var call = create(Map.of("phoneNumber", "611000001", "contactName", "Ana", "reason", "OTHER",
+                "summary", "Consulta", "task", Map.of("description", "Confirmar", "reviewDate", "2027-01-15")));
+        var url = "/tasks/" + call.task().id();
+        var input = Map.of("fields", Map.of("type", "Llamada", "description", "Revisar", "priority", "NORMAL",
+                "reviewDate", "2027-01-16", "assigneeMobile", "7"));
+        http.put().uri(url).headers(h -> h.setBearerAuth("lawyer")).contentType(MediaType.APPLICATION_JSON)
+                .body(input).exchange().expectStatus().isNotFound();
+        for (String token : List.of("staff", "lawyer")) {
+            http.put().uri(url).headers(h -> h.setBearerAuth(token)).contentType(MediaType.APPLICATION_JSON)
+                    .body(input).exchange().expectStatus().isNoContent();
+        }
+        http.put().uri(url).headers(h -> h.setBearerAuth("staff")).contentType(MediaType.APPLICATION_JSON)
+                .body(input).exchange().expectStatus().isNotFound();
+        assertThat(tasks("PENDING", "lawyer")).anyMatch(task -> task.id().equals(call.task().id())
+                && task.description().equals("Revisar"));
+    }
+
+    @Test
     void workTaskAndPhoneCallAppearInTheSameTaskList() {
         Call call = create(Map.of("phoneNumber", "611000001", "contactName", "Nuevo", "reason", "OTHER", "summary", "Consulta",
                 "direction", "OUTGOING", "task", Map.of("description", "Llamar de nuevo", "reviewDate", "2027-01-16")));

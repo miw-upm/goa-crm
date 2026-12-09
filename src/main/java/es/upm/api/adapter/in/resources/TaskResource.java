@@ -34,12 +34,19 @@ public class TaskResource {
         return service.list(employeeId, status, client);
     }
 
+    @PutMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void updateOwn(@PathVariable UUID id,
+                          @jakarta.validation.Valid @RequestBody TaskUpdate input, Principal employee) {
+        service.update(id, input, employee.getName(), true);
+    }
+
     @PutMapping("/team/{id}")
     @PreAuthorize(Security.ADMIN_MANAGER)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void update(@PathVariable UUID id,
                        @jakarta.validation.Valid @RequestBody TaskUpdate input, Principal employee) {
-        service.update(id, input, employee.getName());
+        service.update(id, input, employee.getName(), false);
     }
 
     @PutMapping("/team/{id}/assignee")
