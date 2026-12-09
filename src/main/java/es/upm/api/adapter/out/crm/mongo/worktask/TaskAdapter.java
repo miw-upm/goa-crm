@@ -52,9 +52,10 @@ public class TaskAdapter implements TaskGateway {
     }
 
     @Override
-    public void updateTask(UUID id, Task task) {
-        if (!id.equals(task.id()) || mongo.findAndReplace(Query.query(Criteria.where("id").is(id.toString())),
-                new TaskEntity(task)) == null) {
+    public void updateTask(Task task, UUID previousAssigneeId) {
+        Query query = Query.query(Criteria.where("id").is(task.id().toString())
+                .and("assigneeId").is(previousAssigneeId.toString()));
+        if (mongo.findAndReplace(query, new TaskEntity(task)) == null) {
             throw new NotFoundException("Tarea no encontrada.");
         }
     }

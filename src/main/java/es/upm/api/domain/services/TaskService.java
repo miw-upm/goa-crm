@@ -10,6 +10,7 @@ import es.upm.api.domain.ports.out.crm.TaskGateway;
 import es.upm.api.domain.ports.out.engagement.EngagementFinder;
 import es.upm.api.domain.ports.out.user.UserFinder;
 import es.upm.miw.exception.BadRequestException;
+import es.upm.miw.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -39,13 +40,17 @@ public class TaskService {
                 Instant.now(), customer, engagement));
     }
 
-    public void update(UUID id, TaskUpdate update, String employeeMobile) {
+    public void update(UUID id, TaskUpdate update, String employeeMobile, boolean ownOnly) {
         TaskCreation fields = update.fields();
         validateFields(fields);
         if (fields.assigneeMobile() == null || fields.assigneeMobile().isBlank()) {
             throw new BadRequestException("Indique el responsable.");
         }
         Task current = workTasks.read(id);
+        var currentAssignee = users.readById(current.assignee().getId());
+        if (ownOnly && !employeeMobile.equals(currentAssignee.getMobile())) {
+            throw new NotFoundException("Tarea no asignada a este empleado.");
+        }
         if (update.resolvedAt() != null && update.resolvedAt().isBefore(current.createdAt())) {
             throw new BadRequestException("El cierre debe ser igual o posterior a la creación.");
         }
@@ -61,12 +66,12 @@ public class TaskService {
             engagement = findEngagement(customer, fields.engagementId());
         }
         var assignee = current.assignee();
-        if (!users.readById(assignee.getId()).getMobile().equals(fields.assigneeMobile())) {
+        if (!currentAssignee.getMobile().equals(fields.assigneeMobile())) {
             assignee = taskFactory.resolveAssignee(fields.assigneeMobile(), users.readEmployee(employeeMobile));
         }
         Task task = new Task(current.id(), fields.type().trim(), fields.description().trim(), fields.priority(),
                 assignee, current.createdAt(), fields.reviewDate(), fields.dueDate(), update.resolvedAt(), customer, engagement);
-        workTasks.updateTask(id, task);
+        workTasks.updateTask(task, current.assignee().getId());
     }
 
     private void validateFields(TaskCreation input) {

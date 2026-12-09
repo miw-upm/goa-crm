@@ -9,7 +9,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 
 @Component
@@ -28,6 +27,6 @@ public class TaskFactory {
         if (mobile == null || employee.getMobile().equals(mobile)) {
             return employee;
         }
-        return users.readEmployee(mobile, List.of("MANAGER", "LAWYER", "OPERATOR"));
+        return users.readEmployee(mobile);
     }
 }
