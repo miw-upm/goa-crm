@@ -39,7 +39,7 @@ abstract class CrmResourceTestSupport {
     static final String EMPLOYEE = "00000000-0000-0000-0000-000000000002";
     static final String LETTER = "00000000-0000-0000-0000-000000000003";
     static final String CUSTOMER_JSON = """
-            {"id":"%s","firstName":"Ana","mobile":"666123666","role":"CUSTOMER","active":true,"city":"Alcalá de Henares"}
+            {"id":"%s","firstName":"Ana","mobile":"666123666","role":"CUSTOMER","active":true,"city":"Alcalá de Henares","province":"MADRID"}
             """.formatted(CUSTOMER);
     private static HttpServer peers;
     @Autowired

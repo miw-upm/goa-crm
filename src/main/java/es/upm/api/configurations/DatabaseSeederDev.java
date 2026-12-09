@@ -36,11 +36,11 @@ public class DatabaseSeederDev {
 
     private void seedDataBaseJava() {
         UserSnapshot operator = new UserSnapshot(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff000f"),
-                "Operator1", "Sánchez Pérez", "600000112", "Cádiz", "OPERATOR", true);
+                "Operator1", "Sánchez Pérez", "600000112", "Cádiz", null, "OPERATOR", true);
         UserSnapshot admin6 = new UserSnapshot(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff000c"),
-                "Admin6", null, "6", null, "ADMIN", true);
+                "Admin6", null, "6", null, null, "ADMIN", true);
         UserSnapshot customer = new UserSnapshot(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0004"),
-                "cliente4", "Romero Navarro", "600000104", "Sevilla", "CUSTOMER", true);
+                "cliente4", "Romero Navarro", "600000104", "Sevilla", "SEVILLA", "CUSTOMER", true);
         EngagementSnapshot engagement = EngagementSnapshot.builder()
                 .id(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0001"))
                 .procedureTitles(List.of("División de Herencia", "Herencia notarial")).build();
