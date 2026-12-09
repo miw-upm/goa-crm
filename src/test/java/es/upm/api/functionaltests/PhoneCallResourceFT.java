@@ -53,7 +53,8 @@ class PhoneCallResourceFT extends CrmResourceTestSupport {
     void existingCustomerIsFoundByFragmentAndLinkedToTheirOpenLetter() {
         http.get().uri("/phone-calls/customers?mobile=23").headers(h -> h.setBearerAuth("staff"))
                 .exchange().expectStatus().isOk().expectBody().jsonPath("$[0].id").isEqualTo(CUSTOMER)
-                .jsonPath("$[0].city").isEqualTo("Alcalá de Henares");
+                .jsonPath("$[0].city").isEqualTo("Alcalá de Henares")
+                .jsonPath("$[0].province").isEqualTo("MADRID");
         http.get().uri("/phone-calls/customers/" + CUSTOMER + "/engagements").headers(h -> h.setBearerAuth("staff"))
                 .exchange().expectStatus().isOk().expectBody().jsonPath("$[0].procedureTitles[0]").isEqualTo("Herencia")
                 .jsonPath("$[0].id").isEqualTo(LETTER)

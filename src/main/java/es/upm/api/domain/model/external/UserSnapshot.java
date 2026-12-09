@@ -18,6 +18,7 @@ public class UserSnapshot {
     private String familyName;
     private String mobile;
     private String city;
+    private String province;
 
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String role;
@@ -26,6 +27,10 @@ public class UserSnapshot {
 
     public String getCity() {
         return role == null || "CUSTOMER".equals(role) ? city : null;
+    }
+
+    public String getProvince() {
+        return role == null || "CUSTOMER".equals(role) ? province : null;
     }
 
     public String fullName() {
