@@ -5,6 +5,6 @@ import es.upm.api.domain.model.external.UserSnapshot;
 import java.time.Instant;
 import java.util.UUID;
 
-public record CustomerDocument(UUID id, UserSnapshot customer, String title, String summary,
+public record CustomerDocument(UUID id, UserSnapshot customer, UUID engagementId, String title, String summary,
                                String fileReference, Instant createdAt, UserSnapshot createdBy) {
 }

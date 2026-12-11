@@ -1,8 +1,10 @@
 package es.upm.api.domain.services;
 
 import es.upm.api.domain.model.CustomerDocument;
+import es.upm.api.domain.model.criteria.CustomerDocumentFindCriteria;
 import es.upm.api.domain.model.external.UserSnapshot;
 import es.upm.api.domain.ports.out.crm.CustomerDocumentGateway;
+import es.upm.api.domain.ports.out.engagement.EngagementFinder;
 import es.upm.api.domain.ports.out.support.DocumentStorage;
 import es.upm.api.domain.ports.out.user.UserFinder;
 import es.upm.miw.exception.BadRequestException;
@@ -24,17 +26,21 @@ public class CustomerDocumentService {
     private final CustomerDocumentGateway documents;
     private final DocumentStorage storage;
     private final UserFinder users;
+    private final EngagementFinder engagements;
 
-    public CustomerDocument create(UUID customerId, String title, String summary, byte[] pdf, String employeeMobile) {
+    public CustomerDocument create(UUID customerId, UUID engagementId, String title, String summary, byte[] pdf, String employeeMobile) {
         String filename = slug(title);
         if (filename.isEmpty()) {
             throw new BadRequestException("El título debe contener letras o números.");
+        }
+        if (engagementId != null && !engagements.readById(engagementId).includes(customerId)) {
+            throw new BadRequestException("La hoja de encargo no corresponde al cliente.");
         }
         UserSnapshot customer = users.readCustomer(customerId);
         UserSnapshot employee = users.readEmployee(employeeMobile);
         String folder = slug(Objects.toString(customer.getFamilyName(), "") + " " + customer.getFirstName());
         String reference = storage.upload("clients/" + folder + "_" + customerId + "/" + filename + ".pdf", pdf);
-        var document = new CustomerDocument(UUID.randomUUID(), customer, title.strip(), summary.strip(), reference,
+        var document = new CustomerDocument(UUID.randomUUID(), customer, engagementId, title.strip(), summary.strip(), reference,
                 Instant.now(), employee);
         documents.create(document);
         return document;
@@ -49,15 +55,15 @@ public class CustomerDocumentService {
         return storage.read(documents.read(id).fileReference());
     }
 
-    public List<CustomerDocument> find(UUID customerId, String title, String summary) {
-        if (customerId == null && (title == null || title.isBlank()) && (summary == null || summary.isBlank())) {
+    public List<CustomerDocument> find(CustomerDocumentFindCriteria criteria) {
+        if (criteria.isEmpty()) {
             return List.of();
         }
-        var found = documents.find(customerId, title, summary);
+        var found = documents.find(criteria);
         var ids = found.stream().flatMap(doc -> Stream.of(doc.customer().getId(), doc.createdBy().getId())).distinct().toList();
         var people = users.readByIds(ids).stream().collect(Collectors.toMap(UserSnapshot::getId, user -> user));
         return found.stream().map(doc -> new CustomerDocument(doc.id(), people.getOrDefault(doc.customer().getId(), doc.customer()),
-                doc.title(), doc.summary(), doc.fileReference(), doc.createdAt(),
+                doc.engagementId(), doc.title(), doc.summary(), doc.fileReference(), doc.createdAt(),
                 people.getOrDefault(doc.createdBy().getId(), doc.createdBy()))).toList();
     }
 

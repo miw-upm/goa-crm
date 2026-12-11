@@ -1,6 +1,7 @@
 package es.upm.api.adapter.out.crm.mongo.customerdocument;
 
 import es.upm.api.domain.model.CustomerDocument;
+import es.upm.api.domain.model.criteria.CustomerDocumentFindCriteria;
 import es.upm.api.domain.ports.out.crm.CustomerDocumentGateway;
 import es.upm.miw.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -33,16 +34,19 @@ public class CustomerDocumentAdapter implements CustomerDocumentGateway {
     }
 
     @Override
-    public List<CustomerDocument> find(UUID customerId, String title, String summary) {
+    public List<CustomerDocument> find(CustomerDocumentFindCriteria criteria) {
         Query query = new Query();
-        if (customerId != null) {
-            query.addCriteria(Criteria.where("customerId").is(customerId.toString()));
+        if (criteria.getCustomerId() != null) {
+            query.addCriteria(Criteria.where("customerId").is(criteria.getCustomerId().toString()));
         }
-        if (StringUtils.hasText(title)) {
-            query.addCriteria(Criteria.where("title").regex(Pattern.quote(title.strip()), "i"));
+        if (criteria.getEngagementId() != null) {
+            query.addCriteria(Criteria.where("engagementId").is(criteria.getEngagementId().toString()));
         }
-        if (StringUtils.hasText(summary)) {
-            query.addCriteria(Criteria.where("summary").regex(Pattern.quote(summary.strip()), "i"));
+        if (StringUtils.hasText(criteria.getTitle())) {
+            query.addCriteria(Criteria.where("title").regex(Pattern.quote(criteria.getTitle().strip()), "i"));
+        }
+        if (StringUtils.hasText(criteria.getSummary())) {
+            query.addCriteria(Criteria.where("summary").regex(Pattern.quote(criteria.getSummary().strip()), "i"));
         }
         query.with(Sort.by(Sort.Direction.DESC, "createdAt", "id"));
         return mongoTemplate.find(query, CustomerDocumentEntity.class).stream().map(CustomerDocumentEntity::toDomain).toList();
