@@ -49,11 +49,11 @@ public class CustomerDocumentService {
         return storage.read(documents.read(id).fileReference());
     }
 
-    public List<CustomerDocument> find(UUID customerId, String title) {
-        if (customerId == null && (title == null || title.isBlank())) {
+    public List<CustomerDocument> find(UUID customerId, String title, String summary) {
+        if (customerId == null && (title == null || title.isBlank()) && (summary == null || summary.isBlank())) {
             return List.of();
         }
-        var found = documents.find(customerId, title);
+        var found = documents.find(customerId, title, summary);
         var ids = found.stream().flatMap(doc -> Stream.of(doc.customer().getId(), doc.createdBy().getId())).distinct().toList();
         var people = users.readByIds(ids).stream().collect(Collectors.toMap(UserSnapshot::getId, user -> user));
         return found.stream().map(doc -> new CustomerDocument(doc.id(), people.getOrDefault(doc.customer().getId(), doc.customer()),

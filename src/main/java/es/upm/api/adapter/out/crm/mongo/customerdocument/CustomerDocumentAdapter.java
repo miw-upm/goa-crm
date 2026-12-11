@@ -4,15 +4,22 @@ import es.upm.api.domain.model.CustomerDocument;
 import es.upm.api.domain.ports.out.crm.CustomerDocumentGateway;
 import es.upm.miw.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Repository;
+import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Repository
 @RequiredArgsConstructor
 public class CustomerDocumentAdapter implements CustomerDocumentGateway {
     private final CustomerDocumentRepository repository;
+    private final MongoTemplate mongoTemplate;
 
     @Override
     public void create(CustomerDocument document) {
@@ -25,16 +32,19 @@ public class CustomerDocumentAdapter implements CustomerDocumentGateway {
     }
 
     @Override
-    public List<CustomerDocument> find(UUID customerId, String title) {
-        List<CustomerDocumentEntity> found;
-        if (customerId == null) {
-            found = repository.findByTitleContainingIgnoreCaseOrderByCreatedAtDescIdDesc(title.strip());
-        } else if (title == null || title.isBlank()) {
-            found = repository.findByCustomerIdOrderByCreatedAtDescIdDesc(customerId.toString());
-        } else {
-            found = repository.findByCustomerIdAndTitleContainingIgnoreCaseOrderByCreatedAtDescIdDesc(customerId.toString(), title.strip());
+    public List<CustomerDocument> find(UUID customerId, String title, String summary) {
+        Query query = new Query();
+        if (customerId != null) {
+            query.addCriteria(Criteria.where("customerId").is(customerId.toString()));
         }
-        return found.stream().map(CustomerDocumentEntity::toDomain).toList();
+        if (StringUtils.hasText(title)) {
+            query.addCriteria(Criteria.where("title").regex(Pattern.quote(title.strip()), "i"));
+        }
+        if (StringUtils.hasText(summary)) {
+            query.addCriteria(Criteria.where("summary").regex(Pattern.quote(summary.strip()), "i"));
+        }
+        query.with(Sort.by(Sort.Direction.DESC, "createdAt", "id"));
+        return mongoTemplate.find(query, CustomerDocumentEntity.class).stream().map(CustomerDocumentEntity::toDomain).toList();
     }
 
     @Override

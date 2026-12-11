@@ -31,8 +31,9 @@ public class CustomerDocumentResource {
     }
 
     @GetMapping
-    public List<CustomerDocument> find(@RequestParam(required = false) UUID customerId, @RequestParam(required = false) String title) {
-        return service.find(customerId, title);
+    public List<CustomerDocument> find(@RequestParam(required = false) UUID customerId, @RequestParam(required = false) String title,
+                                       @RequestParam(required = false) String summary) {
+        return service.find(customerId, title, summary);
     }
 
     @GetMapping(value = "/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)

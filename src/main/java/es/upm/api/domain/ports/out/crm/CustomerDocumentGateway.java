@@ -10,7 +10,7 @@ public interface CustomerDocumentGateway {
 
     CustomerDocument read(UUID id);
 
-    List<CustomerDocument> find(UUID customerId, String title);
+    List<CustomerDocument> find(UUID customerId, String title, String summary);
 
     void delete(UUID id);
 }

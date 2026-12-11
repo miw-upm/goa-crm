@@ -119,6 +119,13 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
             http.get().uri(DOCUMENTS + query, "  ").headers(h -> h.setBearerAuth("staff")).exchange()
                     .expectStatus().isOk().expectBody(CustomerDocument[].class).value(docs -> assertThat(docs).isEmpty());
         }
+        for (String filters : List.of("?summary=OTOCOLO", "?customerId=" + CUSTOMER + "&title=IMPL&summary=OTOCOLO")) {
+            http.get().uri(DOCUMENTS + filters).headers(h -> h.setBearerAuth("staff")).exchange()
+                    .expectStatus().isOk().expectBody(CustomerDocument[].class)
+                    .value(docs -> assertThat(docs).extracting(CustomerDocument::id).contains(saved.id()));
+        }
+        http.get().uri(DOCUMENTS + "?customerId=" + CUSTOMER + "&title=IMPL&summary=.*").headers(h -> h.setBearerAuth("staff"))
+                .exchange().expectStatus().isOk().expectBody(CustomerDocument[].class).value(docs -> assertThat(docs).isEmpty());
         String list = DOCUMENTS + "?customerId=" + CUSTOMER + "&title=";
         http.get().uri(list + "IMPL").headers(h -> h.setBearerAuth("staff")).exchange()
                 .expectStatus().isOk().expectBody(CustomerDocument[].class)
