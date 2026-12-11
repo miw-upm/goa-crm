@@ -1,0 +1,167 @@
+package es.upm.api.functionaltests;
+
+import com.sun.net.httpserver.HttpServer;
+import es.upm.api.domain.model.CustomerDocument;
+import es.upm.api.adapter.out.crm.mongo.customerdocument.CustomerDocumentEntity;
+import org.junit.jupiter.api.AfterEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.security.oauth2.jwt.Jwt;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import static org.mockito.BDDMockito.given;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.util.LinkedMultiValueMap;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class CustomerDocumentResourceFT extends CrmResourceTestSupport {
+    private static final String DOCUMENTS = "/customer-documents";
+    private static final String KEY = "clients/ana_" + CUSTOMER + "/nota-simple-1248.pdf";
+    private static final byte[] PDF = "%PDF-1.7 original".getBytes(StandardCharsets.US_ASCII);
+    private static HttpServer support;
+
+    @Autowired
+    private MongoTemplate mongo;
+
+    @AfterEach
+    void removeStorageHandler() {
+        support.removeContext("/documents");
+    }
+
+    @DynamicPropertySource
+    static void storage(DynamicPropertyRegistry registry) throws IOException {
+        support = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        support.start();
+        registry.add("spring.cloud.openfeign.client.config.goa-support.url",
+                () -> "http://127.0.0.1:" + support.getAddress().getPort());
+    }
+
+    @AfterAll
+    static void closeStorage() {
+        support.stop(0);
+    }
+
+    @Test
+    void createsListsAndReadsOriginalByStoredReference() {
+        var uploads = new java.util.concurrent.atomic.AtomicInteger();
+        support.createContext("/documents", exchange -> {
+            try (exchange) {
+                if (!"Bearer staff".equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
+                    exchange.sendResponseHeaders(401, -1);
+                    return;
+                }
+                byte[] result;
+                if ("POST".equals(exchange.getRequestMethod())) {
+                    String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                    if (!body.contains("name=\"fileReference\"") || !body.contains(KEY)
+                            || !body.contains("name=\"file\"") || !body.contains("%PDF-1.7 original")) {
+                        exchange.sendResponseHeaders(400, -1);
+                        return;
+                    }
+                    if (uploads.incrementAndGet() > 1) {
+                        exchange.sendResponseHeaders(409, -1);
+                        return;
+                    }
+                    result = KEY.getBytes(StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders().set("Content-Type", "text/plain");
+                } else {
+                    if (!("fileReference=" + KEY).equals(URLDecoder.decode(exchange.getRequestURI().getRawQuery(), StandardCharsets.UTF_8))) {
+                        exchange.sendResponseHeaders(404, -1);
+                        return;
+                    }
+                    result = PDF;
+                    exchange.getResponseHeaders().set("Content-Type", "application/pdf");
+                }
+                exchange.sendResponseHeaders(200, result.length);
+                exchange.getResponseBody().write(result);
+            }
+        });
+        var form = new LinkedMultiValueMap<String, Object>();
+        form.add("customerId", CUSTOMER);
+        form.add("title", "Nota simple 1248");
+        form.add("summary", "**Protocolo:** 1248");
+        form.add("file", new ByteArrayResource(PDF) {
+            @Override
+            public String getFilename() {
+                return "scan-0002.pdf";
+            }
+        });
+        var saved = http.post().uri(DOCUMENTS).headers(h -> h.setBearerAuth("staff"))
+                .contentType(MediaType.MULTIPART_FORM_DATA).body(form).exchange().expectStatus().isOk()
+                .expectBody(CustomerDocument.class).returnResult().getResponseBody();
+        assertThat(saved.fileReference()).isEqualTo(KEY);
+        http.post().uri(DOCUMENTS).headers(h -> h.setBearerAuth("staff")).contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(form).exchange().expectStatus().isEqualTo(409);
+        http.get().uri(DOCUMENTS + "?customerId=" + CUSTOMER).headers(h -> h.setBearerAuth("staff")).exchange()
+                .expectStatus().isOk().expectBody(CustomerDocument[].class).value(docs -> {
+                    assertThat(docs).hasSize(1);
+                    assertThat(docs[0].id()).isEqualTo(saved.id());
+                    assertThat(docs[0].createdBy().getId().toString()).isEqualTo(EMPLOYEE);
+                    assertThat(docs[0].summary()).isEqualTo("**Protocolo:** 1248");
+                });
+        http.get().uri(DOCUMENTS + "?title=IMPL").headers(h -> h.setBearerAuth("staff")).exchange()
+                .expectStatus().isOk().expectBody(CustomerDocument[].class)
+                .value(docs -> assertThat(docs).extracting(doc -> doc.customer().getId().toString()).containsExactly(CUSTOMER));
+        for (String query : List.of("", "?title={blank}")) {
+            http.get().uri(DOCUMENTS + query, "  ").headers(h -> h.setBearerAuth("staff")).exchange()
+                    .expectStatus().isOk().expectBody(CustomerDocument[].class).value(docs -> assertThat(docs).isEmpty());
+        }
+        String list = DOCUMENTS + "?customerId=" + CUSTOMER + "&title=";
+        http.get().uri(list + "IMPL").headers(h -> h.setBearerAuth("staff")).exchange()
+                .expectStatus().isOk().expectBody(CustomerDocument[].class)
+                .value(docs -> assertThat(docs).extracting(CustomerDocument::id).containsExactly(saved.id()));
+        http.get().uri(list + ".").headers(h -> h.setBearerAuth("staff")).exchange()
+                .expectStatus().isOk().expectBody(CustomerDocument[].class).value(docs -> assertThat(docs).isEmpty());
+        http.get().uri(DOCUMENTS + "/" + saved.id() + "/pdf").headers(h -> h.setBearerAuth("staff")).exchange()
+                .expectStatus().isOk().expectBody(byte[].class).value(bytes -> assertThat(bytes).isEqualTo(PDF));
+    }
+
+    @Test
+    void onlyAdminCanDeleteAndFailedStorageDeletePreservesDocument() {
+        var document = mongo.insert(new CustomerDocumentEntity(UUID.randomUUID().toString(), CUSTOMER,
+                "Título actual", "Resumen", "clients/archivo/titulo-original.pdf",
+                Instant.parse("2026-01-01T10:00:00Z"), EMPLOYEE));
+        var attempts = new AtomicInteger();
+        support.createContext("/documents", exchange -> {
+            try (exchange) {
+                String query = URLDecoder.decode(exchange.getRequestURI().getRawQuery(), StandardCharsets.UTF_8);
+                if (!"DELETE".equals(exchange.getRequestMethod()) || !query.equals("fileReference=" + document.fileReference())
+                        || !"Bearer admin".equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
+                    exchange.sendResponseHeaders(400, -1);
+                    return;
+                }
+                exchange.sendResponseHeaders(attempts.incrementAndGet() == 1 ? 502 : 204, -1);
+            }
+        });
+        String path = DOCUMENTS + "/" + document.id();
+        for (String token : List.of("admin", "lawyer")) {
+            given(decoder.decode(token)).willReturn(Jwt.withTokenValue(token).header("alg", "RS256")
+                    .subject("6").claim("roles", token).build());
+        }
+        for (String token : List.of("staff", "lawyer", "manager")) {
+            http.delete().uri(path).headers(h -> h.setBearerAuth(token)).exchange().expectStatus().isUnauthorized();
+        }
+        assertThat(attempts.get()).isZero();
+
+        http.delete().uri(path).headers(h -> h.setBearerAuth("admin")).exchange().expectStatus().isEqualTo(502);
+        assertThat(attempts.get()).isOne();
+        assertThat(mongo.findById(document.id(), CustomerDocumentEntity.class)).isEqualTo(document);
+
+        http.delete().uri(path).headers(h -> h.setBearerAuth("admin")).exchange().expectStatus().isNoContent();
+        assertThat(attempts.get()).isEqualTo(2);
+        assertThat(mongo.findById(document.id(), CustomerDocumentEntity.class)).isNull();
+    }
+}
