@@ -1,5 +1,6 @@
 package es.upm.api.configurations;
 
+import es.upm.api.adapter.out.crm.mongo.customerdocument.CustomerDocumentEntity;
 import es.upm.api.adapter.out.crm.mongo.phonecall.PhoneCallEntity;
 import es.upm.api.adapter.out.crm.mongo.worktask.TaskEntity;
 import es.upm.api.domain.model.*;
@@ -30,8 +31,9 @@ public class DatabaseSeederDev {
     public void deleteAllAndInitializeAndSeedDataBase() {
         this.mongo.remove(new Query(), PhoneCallEntity.class);
         this.mongo.remove(new Query(), TaskEntity.class);
+        this.mongo.remove(new Query(), CustomerDocumentEntity.class);
         this.seedDataBaseJava();
-        log.info("Datos de ejemplo del CRM cargados: 2 llamadas y 3 tareas");
+        log.info("Datos de ejemplo del CRM cargados: 2 llamadas, 3 tareas y 2 documentos de cliente");
     }
 
     private void seedDataBaseJava() {
@@ -72,5 +74,29 @@ public class DatabaseSeederDev {
         this.mongo.insert(new TaskEntity(new Task(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0003"),
                 "Documento", "Recoger la copia del testamento", Priority.LOW, operator,
                 now.minus(3, ChronoUnit.DAYS), today.minusDays(1), null, yesterday, customer, engagement)));
+
+        String folder = "clients/romero-navarro-cliente4_" + customer.getId() + "/";
+        this.mongo.insert(new CustomerDocumentEntity(new CustomerDocument(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0004"),
+                customer, "Testamento abierto", """
+                        Protocolo: 1248/2025
+                        Fecha de otorgamiento: 14/10/2025
+                        Lugar de otorgamiento: Sevilla
+                        Notaria: Elena Ríos Alba
+                        Testadora: Carmen Navarro Gil
+                        Heredera: Marta Romero Navarro, hija de la testadora
+                        Legado: colección de libros para su hermana Ana
+                        Copia archivada: copia autorizada de cuatro folios""",
+                folder + "testamento-abierto.pdf", yesterday, operator)));
+        this.mongo.insert(new CustomerDocumentEntity(new CustomerDocument(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0005"),
+                customer, "Escritura de adjudicación de herencia", """
+                        Protocolo: 357/2026
+                        Fecha de la escritura: 12/03/2026
+                        Notaria: Elena Ríos Alba
+                        Causante: Carmen Navarro Gil
+                        Adjudicataria: Marta Romero Navarro
+                        Finca registral: 8214 del Registro de la Propiedad de Sevilla n.º 3
+                        Inmueble: vivienda en calle del Olivo 18, 2.º B, Sevilla
+                        Adjudicación: pleno dominio de la vivienda por valor de 185.000 euros""",
+                folder + "escritura-de-adjudicacion-de-herencia.pdf", now, admin6)));
     }
 }
