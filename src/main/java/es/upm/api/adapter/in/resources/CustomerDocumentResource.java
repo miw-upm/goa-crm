@@ -1,6 +1,7 @@
 package es.upm.api.adapter.in.resources;
 
 import es.upm.api.adapter.in.resources.dtos.CustomerDocumentCreationDto;
+import es.upm.api.adapter.in.resources.dtos.CustomerDocumentUpdateDto;
 import es.upm.api.domain.model.CustomerDocument;
 import es.upm.api.domain.services.CustomerDocumentService;
 import es.upm.miw.security.Security;
@@ -43,6 +44,12 @@ public class CustomerDocumentResource {
             return ResponseEntity.noContent().build();
         }
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).body(pdf);
+    }
+
+    @PatchMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void update(@PathVariable UUID id, @Valid @RequestBody CustomerDocumentUpdateDto input) {
+        service.update(id, input.title(), input.summary());
     }
 
     @DeleteMapping("/{id}")

@@ -8,6 +8,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
@@ -45,6 +46,15 @@ public class CustomerDocumentAdapter implements CustomerDocumentGateway {
         }
         query.with(Sort.by(Sort.Direction.DESC, "createdAt", "id"));
         return mongoTemplate.find(query, CustomerDocumentEntity.class).stream().map(CustomerDocumentEntity::toDomain).toList();
+    }
+
+    @Override
+    public void update(UUID id, String title, String summary) {
+        var result = mongoTemplate.updateFirst(Query.query(Criteria.where("id").is(id.toString())),
+                Update.update("title", title).set("summary", summary), CustomerDocumentEntity.class);
+        if (result.getMatchedCount() == 0) {
+            throw new NotFoundException("Documento no encontrado.");
+        }
     }
 
     @Override

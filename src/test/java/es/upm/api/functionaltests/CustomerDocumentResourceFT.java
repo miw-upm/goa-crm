@@ -132,6 +132,23 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
                 .value(docs -> assertThat(docs).extracting(CustomerDocument::id).containsExactly(saved.id()));
         http.get().uri(list + ".").headers(h -> h.setBearerAuth("staff")).exchange()
                 .expectStatus().isOk().expectBody(CustomerDocument[].class).value(docs -> assertThat(docs).isEmpty());
+        String path = DOCUMENTS + "/" + saved.id();
+        for (String token : List.of("admin", "lawyer")) {
+            given(decoder.decode(token)).willReturn(Jwt.withTokenValue(token).header("alg", "RS256")
+                    .subject("6").claim("roles", token).build());
+        }
+        var original = mongo.findById(saved.id().toString(), CustomerDocumentEntity.class);
+        for (String token : List.of("staff", "manager", "lawyer", "admin")) {
+            String title = "Documento " + token;
+            String summary = "Resumen editado por " + token;
+            http.patch().uri(path).headers(h -> h.setBearerAuth(token)).contentType(MediaType.APPLICATION_JSON)
+                    .body(java.util.Map.of("title", title, "summary", summary)).exchange().expectStatus().isNoContent();
+            assertThat(mongo.findById(original.id(), CustomerDocumentEntity.class)).isEqualTo(
+                    new CustomerDocumentEntity(original.id(), original.customerId(), title, summary,
+                            KEY, original.createdAt(), original.createdById()));
+        }
+        http.patch().uri(path).headers(h -> h.setBearerAuth("staff")).contentType(MediaType.APPLICATION_JSON)
+                .body(java.util.Map.of("title", " ", "summary", "Resumen")).exchange().expectStatus().isBadRequest();
         http.get().uri(DOCUMENTS + "/" + saved.id() + "/pdf").headers(h -> h.setBearerAuth("staff")).exchange()
                 .expectStatus().isOk().expectBody(byte[].class).value(bytes -> assertThat(bytes).isEqualTo(PDF));
     }

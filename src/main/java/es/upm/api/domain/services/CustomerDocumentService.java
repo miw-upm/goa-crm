@@ -61,6 +61,10 @@ public class CustomerDocumentService {
                 people.getOrDefault(doc.createdBy().getId(), doc.createdBy()))).toList();
     }
 
+    public void update(UUID id, String title, String summary) {
+        documents.update(id, title.strip(), summary.strip());
+    }
+
     public void delete(UUID id) {
         storage.delete(documents.read(id).fileReference());
         documents.delete(id);
