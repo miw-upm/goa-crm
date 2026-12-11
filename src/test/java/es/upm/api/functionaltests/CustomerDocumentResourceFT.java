@@ -91,6 +91,7 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
         });
         var form = new LinkedMultiValueMap<String, Object>();
         form.add("customerId", CUSTOMER);
+        form.add("engagementId", LETTER);
         form.add("title", "Nota simple 1248");
         form.add("summary", "**Protocolo:** 1248");
         form.add("file", new ByteArrayResource(PDF) {
@@ -102,6 +103,7 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
         var saved = http.post().uri(DOCUMENTS).headers(h -> h.setBearerAuth("staff"))
                 .contentType(MediaType.MULTIPART_FORM_DATA).body(form).exchange().expectStatus().isOk()
                 .expectBody(CustomerDocument.class).returnResult().getResponseBody();
+        assertThat(saved.engagementId()).isEqualTo(UUID.fromString(LETTER));
         assertThat(saved.fileReference()).isEqualTo(KEY);
         http.post().uri(DOCUMENTS).headers(h -> h.setBearerAuth("staff")).contentType(MediaType.MULTIPART_FORM_DATA)
                 .body(form).exchange().expectStatus().isEqualTo(409);
@@ -119,7 +121,7 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
             http.get().uri(DOCUMENTS + query, "  ").headers(h -> h.setBearerAuth("staff")).exchange()
                     .expectStatus().isOk().expectBody(CustomerDocument[].class).value(docs -> assertThat(docs).isEmpty());
         }
-        for (String filters : List.of("?summary=OTOCOLO", "?customerId=" + CUSTOMER + "&title=IMPL&summary=OTOCOLO")) {
+        for (String filters : List.of("?engagementId=" + LETTER, "?summary=OTOCOLO", "?customerId=" + CUSTOMER + "&title=IMPL&summary=OTOCOLO")) {
             http.get().uri(DOCUMENTS + filters).headers(h -> h.setBearerAuth("staff")).exchange()
                     .expectStatus().isOk().expectBody(CustomerDocument[].class)
                     .value(docs -> assertThat(docs).extracting(CustomerDocument::id).contains(saved.id()));
@@ -144,18 +146,28 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
             http.patch().uri(path).headers(h -> h.setBearerAuth(token)).contentType(MediaType.APPLICATION_JSON)
                     .body(java.util.Map.of("title", title, "summary", summary)).exchange().expectStatus().isNoContent();
             assertThat(mongo.findById(original.id(), CustomerDocumentEntity.class)).isEqualTo(
-                    new CustomerDocumentEntity(original.id(), original.customerId(), title, summary,
+                    new CustomerDocumentEntity(original.id(), original.customerId(), original.engagementId(), title, summary,
                             KEY, original.createdAt(), original.createdById()));
         }
         http.patch().uri(path).headers(h -> h.setBearerAuth("staff")).contentType(MediaType.APPLICATION_JSON)
                 .body(java.util.Map.of("title", " ", "summary", "Resumen")).exchange().expectStatus().isBadRequest();
+        for (String engagement : java.util.Arrays.asList(null, "aaaaaaaa-bbbb-cccc-dddd-eeeeffff0001")) {
+            String body = """
+                    {"title":"Documento editado","summary":"Resumen","engagementId":%s}
+                    """.formatted(engagement == null ? "null" : "\"" + engagement + "\"");
+            http.patch().uri(path).headers(h -> h.setBearerAuth("staff")).contentType(MediaType.APPLICATION_JSON)
+                    .body(body).exchange().expectStatus().isNoContent();
+            var updated = mongo.findById(original.id(), CustomerDocumentEntity.class);
+            assertThat(updated.engagementId()).isEqualTo(engagement);
+            assertThat(updated.fileReference()).isEqualTo(KEY);
+        }
         http.get().uri(DOCUMENTS + "/" + saved.id() + "/pdf").headers(h -> h.setBearerAuth("staff")).exchange()
                 .expectStatus().isOk().expectBody(byte[].class).value(bytes -> assertThat(bytes).isEqualTo(PDF));
     }
 
     @Test
     void onlyAdminCanDeleteAndFailedStorageDeletePreservesDocument() {
-        var document = mongo.insert(new CustomerDocumentEntity(UUID.randomUUID().toString(), CUSTOMER,
+        var document = mongo.insert(new CustomerDocumentEntity(UUID.randomUUID().toString(), CUSTOMER, null,
                 "Título actual", "Resumen", "clients/archivo/titulo-original.pdf",
                 Instant.parse("2026-01-01T10:00:00Z"), EMPLOYEE));
         var attempts = new AtomicInteger();

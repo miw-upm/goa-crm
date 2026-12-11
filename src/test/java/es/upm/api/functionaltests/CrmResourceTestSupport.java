@@ -77,8 +77,8 @@ abstract class CrmResourceTestSupport {
                 yield query.matches(".*(23|666|ana).*") ? "[" + CUSTOMER_JSON + "]" : "[]";
             }
             case "/engagement-letters/" + LETTER, "/engagement-letters/aaaaaaaa-bbbb-cccc-dddd-eeeeffff0001" -> """
-                    {"id":"%s","legalProcedures":[{"title":"Herencia"}]}
-                    """.formatted(path.substring(path.lastIndexOf('/') + 1));
+                    {"id":"%s","owner":{"id":"%s"},"legalProcedures":[{"title":"Herencia"}]}
+                    """.formatted(path.substring(path.lastIndexOf('/') + 1), CUSTOMER);
             case "/engagement-letters" -> """
                     [{"id":"%s","owner":{"id":"%s"},"legalProcedures":[{"title":"Herencia"}]},
                      {"id":"%s","owner":{"id":"%s"},"legalProcedures":[{"title":"Otro asunto"}]}]

@@ -9,15 +9,16 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Document
-public record CustomerDocumentEntity(@Id String id, String customerId, String title, String summary,
+public record CustomerDocumentEntity(@Id String id, String customerId, String engagementId, String title, String summary,
                                      String fileReference, Instant createdAt, String createdById) {
     public CustomerDocumentEntity(CustomerDocument document) {
-        this(document.id().toString(), document.customer().getId().toString(), document.title(),
+        this(document.id().toString(), document.customer().getId().toString(),
+                document.engagementId() == null ? null : document.engagementId().toString(), document.title(),
                 document.summary(), document.fileReference(), document.createdAt(), document.createdBy().getId().toString());
     }
 
     public CustomerDocument toDomain() {
-        return new CustomerDocument(UUID.fromString(id), user(customerId), title, summary, fileReference,
+        return new CustomerDocument(UUID.fromString(id), user(customerId), engagementId == null ? null : UUID.fromString(engagementId), title, summary, fileReference,
                 createdAt, user(createdById));
     }
 

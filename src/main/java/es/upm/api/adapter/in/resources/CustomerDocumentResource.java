@@ -3,6 +3,7 @@ package es.upm.api.adapter.in.resources;
 import es.upm.api.adapter.in.resources.dtos.CustomerDocumentCreationDto;
 import es.upm.api.adapter.in.resources.dtos.CustomerDocumentUpdateDto;
 import es.upm.api.domain.model.CustomerDocument;
+import es.upm.api.domain.model.criteria.CustomerDocumentFindCriteria;
 import es.upm.api.domain.services.CustomerDocumentService;
 import es.upm.miw.security.Security;
 import jakarta.validation.Valid;
@@ -28,13 +29,12 @@ public class CustomerDocumentResource {
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public CustomerDocument create(@Valid @ModelAttribute CustomerDocumentCreationDto input, Principal employee) throws IOException {
-        return service.create(input.customerId(), input.title(), input.summary(), input.file().getBytes(), employee.getName());
+        return service.create(input.customerId(), input.engagementId(), input.title(), input.summary(), input.file().getBytes(), employee.getName());
     }
 
     @GetMapping
-    public List<CustomerDocument> find(@RequestParam(required = false) UUID customerId, @RequestParam(required = false) String title,
-                                       @RequestParam(required = false) String summary) {
-        return service.find(customerId, title, summary);
+    public List<CustomerDocument> find(@ModelAttribute CustomerDocumentFindCriteria criteria) {
+        return service.find(criteria);
     }
 
     @GetMapping(value = "/{id}/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
@@ -49,7 +49,7 @@ public class CustomerDocumentResource {
     @PatchMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void update(@PathVariable UUID id, @Valid @RequestBody CustomerDocumentUpdateDto input) {
-        service.update(id, input.title(), input.summary());
+        service.update(id, input.getTitle(), input.getSummary(), input.isEngagementProvided(), input.getEngagementId());
     }
 
     @DeleteMapping("/{id}")

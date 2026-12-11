@@ -77,7 +77,7 @@ public class DatabaseSeederDev {
 
         String folder = "clients/romero-navarro-cliente4_" + customer.getId() + "/";
         this.mongo.insert(new CustomerDocumentEntity(new CustomerDocument(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0004"),
-                customer, "Testamento abierto", """
+                customer, null, "Testamento abierto", """
                         Protocolo: 1248/2025
                         Fecha de otorgamiento: 14/10/2025
                         Lugar de otorgamiento: Sevilla
@@ -88,7 +88,7 @@ public class DatabaseSeederDev {
                         Copia archivada: copia autorizada de cuatro folios""",
                 folder + "testamento-abierto.pdf", yesterday, operator)));
         this.mongo.insert(new CustomerDocumentEntity(new CustomerDocument(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0005"),
-                customer, "Escritura de adjudicación de herencia", """
+                customer, null, "Escritura de adjudicación de herencia", """
                         Protocolo: 357/2026
                         Fecha de la escritura: 12/03/2026
                         Notaria: Elena Ríos Alba

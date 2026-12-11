@@ -1,6 +1,7 @@
 package es.upm.api.domain.ports.out.crm;
 
 import es.upm.api.domain.model.CustomerDocument;
+import es.upm.api.domain.model.criteria.CustomerDocumentFindCriteria;
 
 import java.util.List;
 import java.util.UUID;
@@ -10,9 +11,9 @@ public interface CustomerDocumentGateway {
 
     CustomerDocument read(UUID id);
 
-    List<CustomerDocument> find(UUID customerId, String title, String summary);
+    List<CustomerDocument> find(CustomerDocumentFindCriteria criteria);
 
-    void update(UUID id, String title, String summary);
+    void update(UUID id, String title, String summary, boolean engagementProvided, UUID engagementId);
 
     void delete(UUID id);
 }
