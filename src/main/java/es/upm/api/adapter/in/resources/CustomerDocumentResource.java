@@ -49,7 +49,7 @@ public class CustomerDocumentResource {
     @PatchMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void update(@PathVariable UUID id, @Valid @RequestBody CustomerDocumentUpdateDto input) {
-        service.update(id, input.title(), input.summary());
+        service.update(id, input.getTitle(), input.getSummary(), input.isEngagementProvided(), input.getEngagementId());
     }
 
     @DeleteMapping("/{id}")

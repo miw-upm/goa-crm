@@ -33,9 +33,7 @@ public class CustomerDocumentService {
         if (filename.isEmpty()) {
             throw new BadRequestException("El título debe contener letras o números.");
         }
-        if (engagementId != null && !engagements.readById(engagementId).includes(customerId)) {
-            throw new BadRequestException("La hoja de encargo no corresponde al cliente.");
-        }
+        validateEngagement(customerId, engagementId);
         UserSnapshot customer = users.readCustomer(customerId);
         UserSnapshot employee = users.readEmployee(employeeMobile);
         String folder = slug(Objects.toString(customer.getFamilyName(), "") + " " + customer.getFirstName());
@@ -44,6 +42,12 @@ public class CustomerDocumentService {
                 Instant.now(), employee);
         documents.create(document);
         return document;
+    }
+
+    private void validateEngagement(UUID customerId, UUID engagementId) {
+        if (engagementId != null && !engagements.readById(engagementId).includes(customerId)) {
+            throw new BadRequestException("La hoja de encargo no corresponde al cliente.");
+        }
     }
 
     private static String slug(String text) {
@@ -67,8 +71,11 @@ public class CustomerDocumentService {
                 people.getOrDefault(doc.createdBy().getId(), doc.createdBy()))).toList();
     }
 
-    public void update(UUID id, String title, String summary) {
-        documents.update(id, title.strip(), summary.strip());
+    public void update(UUID id, String title, String summary, boolean engagementProvided, UUID engagementId) {
+        if (engagementId != null) {
+            validateEngagement(documents.read(id).customer().getId(), engagementId);
+        }
+        documents.update(id, title.strip(), summary.strip(), engagementProvided, engagementId);
     }
 
     public void delete(UUID id) {

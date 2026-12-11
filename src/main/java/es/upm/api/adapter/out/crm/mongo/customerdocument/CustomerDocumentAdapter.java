@@ -53,9 +53,13 @@ public class CustomerDocumentAdapter implements CustomerDocumentGateway {
     }
 
     @Override
-    public void update(UUID id, String title, String summary) {
+    public void update(UUID id, String title, String summary, boolean engagementProvided, UUID engagementId) {
+        var update = Update.update("title", title).set("summary", summary);
+        if (engagementProvided) {
+            update.set("engagementId", engagementId == null ? null : engagementId.toString());
+        }
         var result = mongoTemplate.updateFirst(Query.query(Criteria.where("id").is(id.toString())),
-                Update.update("title", title).set("summary", summary), CustomerDocumentEntity.class);
+                update, CustomerDocumentEntity.class);
         if (result.getMatchedCount() == 0) {
             throw new NotFoundException("Documento no encontrado.");
         }

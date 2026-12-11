@@ -151,6 +151,16 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
         }
         http.patch().uri(path).headers(h -> h.setBearerAuth("staff")).contentType(MediaType.APPLICATION_JSON)
                 .body(java.util.Map.of("title", " ", "summary", "Resumen")).exchange().expectStatus().isBadRequest();
+        for (String engagement : java.util.Arrays.asList(null, "aaaaaaaa-bbbb-cccc-dddd-eeeeffff0001")) {
+            String body = """
+                    {"title":"Documento editado","summary":"Resumen","engagementId":%s}
+                    """.formatted(engagement == null ? "null" : "\"" + engagement + "\"");
+            http.patch().uri(path).headers(h -> h.setBearerAuth("staff")).contentType(MediaType.APPLICATION_JSON)
+                    .body(body).exchange().expectStatus().isNoContent();
+            var updated = mongo.findById(original.id(), CustomerDocumentEntity.class);
+            assertThat(updated.engagementId()).isEqualTo(engagement);
+            assertThat(updated.fileReference()).isEqualTo(KEY);
+        }
         http.get().uri(DOCUMENTS + "/" + saved.id() + "/pdf").headers(h -> h.setBearerAuth("staff")).exchange()
                 .expectStatus().isOk().expectBody(byte[].class).value(bytes -> assertThat(bytes).isEqualTo(PDF));
     }

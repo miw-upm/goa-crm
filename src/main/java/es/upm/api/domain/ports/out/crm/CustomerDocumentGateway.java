@@ -13,7 +13,7 @@ public interface CustomerDocumentGateway {
 
     List<CustomerDocument> find(CustomerDocumentFindCriteria criteria);
 
-    void update(UUID id, String title, String summary);
+    void update(UUID id, String title, String summary, boolean engagementProvided, UUID engagementId);
 
     void delete(UUID id);
 }
