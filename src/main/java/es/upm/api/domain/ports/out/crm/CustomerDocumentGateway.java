@@ -12,5 +12,7 @@ public interface CustomerDocumentGateway {
 
     List<CustomerDocument> find(UUID customerId, String title, String summary);
 
+    void update(UUID id, String title, String summary);
+
     void delete(UUID id);
 }
