@@ -15,6 +15,11 @@ public class EngagementFinderAdapter implements EngagementFinder {
     private final GoaEngagementClient engagements;
 
     @Override
+    public List<EngagementSnapshot> readByIds(List<UUID> ids) {
+        return ids.isEmpty() ? List.of() : engagements.readByIds(ids);
+    }
+
+    @Override
     public EngagementSnapshot readById(UUID id) {
         return engagements.read(id);
     }
@@ -23,6 +28,7 @@ public class EngagementFinderAdapter implements EngagementFinder {
     public List<EngagementSnapshot> findOpen(UserSnapshot customer) {
         return engagements.find(customer.getMobile(), true, false).stream()
                 .filter(letter -> letter.includes(customer.getId()))
+                .map(EngagementSnapshot::ofSummary)
                 .toList();
     }
 }

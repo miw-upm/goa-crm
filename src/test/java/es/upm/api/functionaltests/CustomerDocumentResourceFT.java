@@ -103,13 +103,17 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
         var saved = http.post().uri(DOCUMENTS).headers(h -> h.setBearerAuth("staff"))
                 .contentType(MediaType.MULTIPART_FORM_DATA).body(form).exchange().expectStatus().isOk()
                 .expectBody(CustomerDocument.class).returnResult().getResponseBody();
-        assertThat(saved.engagementId()).isEqualTo(UUID.fromString(LETTER));
+        assertThat(saved.engagement().getId()).isEqualTo(UUID.fromString(LETTER));
         assertThat(saved.fileReference()).isEqualTo(KEY);
         http.post().uri(DOCUMENTS).headers(h -> h.setBearerAuth("staff")).contentType(MediaType.MULTIPART_FORM_DATA)
                 .body(form).exchange().expectStatus().isEqualTo(409);
         http.get().uri(DOCUMENTS + "?customerId=" + CUSTOMER).headers(h -> h.setBearerAuth("staff")).exchange()
                 .expectStatus().isOk().expectBody(CustomerDocument[].class).value(docs -> {
                     assertThat(docs).hasSize(1);
+                    var engagement = docs[0].engagement();
+                    assertThat(engagement.getId()).isEqualTo(UUID.fromString(LETTER));
+                    assertThat(engagement.getOwner().fullName()).isEqualTo("Ana Gil");
+                    assertThat(engagement.getProcedureTitles()).containsExactly("Herencia", "Otro");
                     assertThat(docs[0].id()).isEqualTo(saved.id());
                     assertThat(docs[0].createdBy().getId().toString()).isEqualTo(EMPLOYEE);
                     assertThat(docs[0].summary()).isEqualTo("**Protocolo:** 1248");
