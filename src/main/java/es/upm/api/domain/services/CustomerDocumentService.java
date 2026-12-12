@@ -2,6 +2,7 @@ package es.upm.api.domain.services;
 
 import es.upm.api.domain.model.CustomerDocument;
 import es.upm.api.domain.model.criteria.CustomerDocumentFindCriteria;
+import es.upm.api.domain.model.external.EngagementSnapshot;
 import es.upm.api.domain.model.external.UserSnapshot;
 import es.upm.api.domain.ports.out.crm.CustomerDocumentGateway;
 import es.upm.api.domain.ports.out.engagement.EngagementFinder;
@@ -33,21 +34,26 @@ public class CustomerDocumentService {
         if (filename.isEmpty()) {
             throw new BadRequestException("El título debe contener letras o números.");
         }
-        validateEngagement(customerId, engagementId);
+        var engagement = readEngagement(customerId, engagementId);
         UserSnapshot customer = users.readCustomer(customerId);
         UserSnapshot employee = users.readEmployee(employeeMobile);
         String folder = slug(Objects.toString(customer.getFamilyName(), "") + " " + customer.getFirstName());
         String reference = storage.upload("clients/" + folder + "_" + customerId + "/" + filename + ".pdf", pdf);
-        var document = new CustomerDocument(UUID.randomUUID(), customer, engagementId, title.strip(), summary.strip(), reference,
+        var document = new CustomerDocument(UUID.randomUUID(), customer, engagement, title.strip(), summary.strip(), reference,
                 Instant.now(), employee);
         documents.create(document);
         return document;
     }
 
-    private void validateEngagement(UUID customerId, UUID engagementId) {
-        if (engagementId != null && !engagements.readById(engagementId).includes(customerId)) {
+    private EngagementSnapshot readEngagement(UUID customerId, UUID engagementId) {
+        if (engagementId == null) {
+            return null;
+        }
+        var engagement = engagements.readById(engagementId);
+        if (!engagement.includes(customerId)) {
             throw new BadRequestException("La hoja de encargo no corresponde al cliente.");
         }
+        return engagement;
     }
 
     private static String slug(String text) {
@@ -66,14 +72,20 @@ public class CustomerDocumentService {
         var found = documents.find(criteria);
         var ids = found.stream().flatMap(doc -> Stream.of(doc.customer().getId(), doc.createdBy().getId())).distinct().toList();
         var people = users.readByIds(ids).stream().collect(Collectors.toMap(UserSnapshot::getId, user -> user));
-        return found.stream().map(doc -> new CustomerDocument(doc.id(), people.getOrDefault(doc.customer().getId(), doc.customer()),
-                doc.engagementId(), doc.title(), doc.summary(), doc.fileReference(), doc.createdAt(),
+        var engagementIds = found.stream().map(CustomerDocument::engagement).filter(Objects::nonNull)
+                .map(EngagementSnapshot::getId).distinct().toList();
+        var letters = engagements.readByIds(engagementIds).stream()
+                .collect(Collectors.toMap(EngagementSnapshot::getId, letter -> letter));
+        return found.stream().map(doc -> new CustomerDocument(doc.id(),
+                people.getOrDefault(doc.customer().getId(), doc.customer()),
+                doc.engagement() == null ? null : letters.getOrDefault(doc.engagement().getId(), doc.engagement()),
+                doc.title(), doc.summary(), doc.fileReference(), doc.createdAt(),
                 people.getOrDefault(doc.createdBy().getId(), doc.createdBy()))).toList();
     }
 
     public void update(UUID id, String title, String summary, boolean engagementProvided, UUID engagementId) {
         if (engagementId != null) {
-            validateEngagement(documents.read(id).customer().getId(), engagementId);
+            readEngagement(documents.read(id).customer().getId(), engagementId);
         }
         documents.update(id, title.strip(), summary.strip(), engagementProvided, engagementId);
     }

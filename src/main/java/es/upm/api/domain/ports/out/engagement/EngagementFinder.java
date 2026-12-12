@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.UUID;
 
 public interface EngagementFinder {
+    List<EngagementSnapshot> readByIds(List<UUID> ids);
+
     EngagementSnapshot readById(UUID id);
 
     List<EngagementSnapshot> findOpen(UserSnapshot customer);

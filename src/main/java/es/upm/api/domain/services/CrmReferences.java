@@ -41,7 +41,7 @@ public class CrmReferences {
     }
 
     private EngagementSnapshot engagement(EngagementSnapshot reference) {
-        return reference == null ? null : letters.computeIfAbsent(reference.getId(), engagements::readById);
+        return reference == null ? null : letters.computeIfAbsent(reference.getId(), id -> engagements.readById(id).ofSummary());
     }
 
     public Task resolve(Task task) {
