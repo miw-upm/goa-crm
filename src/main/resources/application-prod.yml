@@ -1,6 +1,8 @@
 spring:
+  config:
+    import: "aws-parameterstore:/goa/${GOA_ENV}/"
   mongodb:
-    uri: ${MONGODB_URI}
+    uri: ${MONGODB_CRM_URI}
   security:
     oauth2:
       resourceserver:
@@ -11,8 +13,8 @@ app:
   hosting: AWS
   oauth2:
     token-uri: ${BASE_URL}/api/goa-user/oauth2/token
-    api-client-id: ${API_CLIENT_ID}
-    api-client-secret: ${API_CLIENT_SECRET}
+    api-client-id: ${OAUTH2_API_CLIENT_ID}
+    api-client-secret: ${OAUTH2_API_CLIENT_SECRET}
 
 eureka:
   client:
