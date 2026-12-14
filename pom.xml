@@ -60,6 +60,7 @@
         <de.flapdoodle.embed.mongo.spring4x.version>4.33.0</de.flapdoodle.embed.mongo.spring4x.version>
         <!-- Spring cloud -->
         <spring-cloud.version>2026.0.0</spring-cloud.version>
+        <spring-cloud-aws.version>4.3.0-M1</spring-cloud-aws.version>
         <!-- GOA commons -->
         <goa-commons.version>1.14.0</goa-commons.version>
     </properties>
@@ -132,6 +133,12 @@
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-openfeign</artifactId>
+        </dependency>
+        <!-- AWS Parameter Store -->
+        <dependency>
+            <groupId>io.awspring.cloud</groupId>
+            <artifactId>spring-cloud-aws-starter-parameter-store</artifactId>
+            <version>${spring-cloud-aws.version}</version>
         </dependency>
 
         <!-- ================ API Test =========================== -->

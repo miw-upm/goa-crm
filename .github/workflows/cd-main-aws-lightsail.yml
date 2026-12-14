@@ -58,15 +58,12 @@ jobs:
       - name: 🚀 Deploy on AWS Lightsail
         uses: appleboy/ssh-action@v1.2.5
         env:
-          MONGODB_URI: ${{ secrets.MONGODB_URI_MAIN }}
-          API_CLIENT_ID: ${{ secrets.API_CLIENT_ID }}
-          API_CLIENT_SECRET: ${{ secrets.API_CLIENT_SECRET }}
           GHCR_TOKEN: ${{ secrets.GHCR_PERSONAL_ACCESS_TOKEN }}
         with:
-          envs: MONGODB_URI,API_CLIENT_ID,API_CLIENT_SECRET,GHCR_TOKEN
-          host: ${{ secrets.AWS_LIGHTSAIL_IP_MAIN }}
-          username: ${{ secrets.AWS_LIGHTSAIL_USER_MAIN }}
-          key: ${{ secrets.AWS_LIGHTSAIL_SSH_KEY_MAIN }}
+          envs: GHCR_TOKEN
+          host: 34.246.233.225
+          username: ubuntu
+          key: ${{ secrets.AWS_LIGHTSAIL_SSH_KEY }}
           script: |
             set -e
             printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
@@ -80,10 +77,10 @@ jobs:
               --memory-swap 1024m \
               --network goa \
               -e SPRING_PROFILES_ACTIVE=prod \
-              -e MONGODB_URI \
+              -e GOA_ENV=main \
               -e BASE_URL="https://gestion.ocanabogados.es" \
-              -e API_CLIENT_ID \
-              -e API_CLIENT_SECRET \
+              -e AWS_ACCESS_KEY_ID="${{ secrets.AWS_SSM_ACCESS_KEY_ID_MAIN }}" \
+              -e AWS_SECRET_ACCESS_KEY="${{ secrets.AWS_SSM_SECRET_ACCESS_KEY_MAIN }}" \
               ghcr.io/${{ env.REPOSITORY }}:latest
             
             echo "⏳ Esperando a que se levante"      
