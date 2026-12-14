@@ -14,6 +14,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.mockito.BDDMockito.given;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -29,8 +31,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class CustomerDocumentResourceFT extends CrmResourceTestSupport {
     private static final String DOCUMENTS = "/customer-documents";
-    private static final String KEY = "clients/ana_" + CUSTOMER + "/nota-simple-1248.pdf";
-    private static final byte[] PDF = "%PDF-1.7 original".getBytes(StandardCharsets.US_ASCII);
     private static HttpServer support;
 
     @Autowired
@@ -55,7 +55,33 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
     }
 
     @Test
-    void createsListsAndReadsOriginalByStoredReference() {
+    void rejectsMissingExtensionBeforeStorage() {
+        support.createContext("/documents", exchange -> {
+            try (exchange) {
+                exchange.sendResponseHeaders(500, -1);
+            }
+        });
+        var form = new LinkedMultiValueMap<String, Object>();
+        form.add("customerId", CUSTOMER);
+        form.add("title", "Nota simple");
+        form.add("summary", "Resumen");
+        form.add("file", new ByteArrayResource(new byte[]{1}) {
+            @Override
+            public String getFilename() {
+                return "sin-extension";
+            }
+        });
+        http.post().uri(DOCUMENTS).headers(h -> h.setBearerAuth("staff"))
+                .contentType(MediaType.MULTIPART_FORM_DATA).body(form).exchange().expectStatus().isBadRequest();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"pdf,application/pdf,inline", "XLSX,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,attachment",
+            "docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,attachment"})
+    void createsListsAndReadsOriginalByStoredReference(String extension, String type, String disposition) {
+        String filename = "nota-simple-1248." + extension.toLowerCase(java.util.Locale.ROOT);
+        String key = "clients/ana_" + CUSTOMER + "/" + filename;
+        byte[] file = "original".getBytes(StandardCharsets.US_ASCII);
         var uploads = new java.util.concurrent.atomic.AtomicInteger();
         support.createContext("/documents", exchange -> {
             try (exchange) {
@@ -66,8 +92,8 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
                 byte[] result;
                 if ("POST".equals(exchange.getRequestMethod())) {
                     String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-                    if (!body.contains("name=\"fileReference\"") || !body.contains(KEY)
-                            || !body.contains("name=\"file\"") || !body.contains("%PDF-1.7 original")) {
+                    if (!body.contains("name=\"fileReference\"") || !body.contains(key)
+                            || !body.contains("name=\"file\"") || !body.contains("original") || !body.contains("filename=\"" + filename + "\"")) {
                         exchange.sendResponseHeaders(400, -1);
                         return;
                     }
@@ -75,15 +101,15 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
                         exchange.sendResponseHeaders(409, -1);
                         return;
                     }
-                    result = KEY.getBytes(StandardCharsets.UTF_8);
+                    result = key.getBytes(StandardCharsets.UTF_8);
                     exchange.getResponseHeaders().set("Content-Type", "text/plain");
                 } else {
-                    if (!("fileReference=" + KEY).equals(URLDecoder.decode(exchange.getRequestURI().getRawQuery(), StandardCharsets.UTF_8))) {
+                    if (!("fileReference=" + key).equals(URLDecoder.decode(exchange.getRequestURI().getRawQuery(), StandardCharsets.UTF_8))) {
                         exchange.sendResponseHeaders(404, -1);
                         return;
                     }
-                    result = PDF;
-                    exchange.getResponseHeaders().set("Content-Type", "application/pdf");
+                    result = file;
+                    exchange.getResponseHeaders().set("Content-Type", type);
                 }
                 exchange.sendResponseHeaders(200, result.length);
                 exchange.getResponseBody().write(result);
@@ -94,17 +120,17 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
         form.add("engagementId", LETTER);
         form.add("title", "Nota simple 1248");
         form.add("summary", "**Protocolo:** 1248");
-        form.add("file", new ByteArrayResource(PDF) {
+        form.add("file", new ByteArrayResource(file) {
             @Override
             public String getFilename() {
-                return "scan-0002.pdf";
+                return "scan-0002." + extension;
             }
         });
         var saved = http.post().uri(DOCUMENTS).headers(h -> h.setBearerAuth("staff"))
                 .contentType(MediaType.MULTIPART_FORM_DATA).body(form).exchange().expectStatus().isOk()
                 .expectBody(CustomerDocument.class).returnResult().getResponseBody();
         assertThat(saved.engagement().getId()).isEqualTo(UUID.fromString(LETTER));
-        assertThat(saved.fileReference()).isEqualTo(KEY);
+        assertThat(saved.fileReference()).isEqualTo(key);
         http.post().uri(DOCUMENTS).headers(h -> h.setBearerAuth("staff")).contentType(MediaType.MULTIPART_FORM_DATA)
                 .body(form).exchange().expectStatus().isEqualTo(409);
         http.get().uri(DOCUMENTS + "?customerId=" + CUSTOMER).headers(h -> h.setBearerAuth("staff")).exchange()
@@ -151,7 +177,7 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
                     .body(java.util.Map.of("title", title, "summary", summary)).exchange().expectStatus().isNoContent();
             assertThat(mongo.findById(original.id(), CustomerDocumentEntity.class)).isEqualTo(
                     new CustomerDocumentEntity(original.id(), original.customerId(), original.engagementId(), title, summary,
-                            KEY, original.createdAt(), original.createdById()));
+                            key, original.createdAt(), original.createdById()));
         }
         http.patch().uri(path).headers(h -> h.setBearerAuth("staff")).contentType(MediaType.APPLICATION_JSON)
                 .body(java.util.Map.of("title", " ", "summary", "Resumen")).exchange().expectStatus().isBadRequest();
@@ -163,10 +189,13 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
                     .body(body).exchange().expectStatus().isNoContent();
             var updated = mongo.findById(original.id(), CustomerDocumentEntity.class);
             assertThat(updated.engagementId()).isEqualTo(engagement);
-            assertThat(updated.fileReference()).isEqualTo(KEY);
+            assertThat(updated.fileReference()).isEqualTo(key);
         }
-        http.get().uri(DOCUMENTS + "/" + saved.id() + "/pdf").headers(h -> h.setBearerAuth("staff")).exchange()
-                .expectStatus().isOk().expectBody(byte[].class).value(bytes -> assertThat(bytes).isEqualTo(PDF));
+        http.get().uri(DOCUMENTS + "/" + saved.id() + "/content").headers(h -> h.setBearerAuth("staff")).exchange()
+                .expectStatus().isOk().expectHeader().contentType(type)
+                .expectHeader().value("Content-Disposition", value -> assertThat(value).startsWith(disposition).contains(filename))
+                .expectBody(byte[].class).value(bytes -> assertThat(bytes).isEqualTo(file));
+        mongo.remove(original);
     }
 
     @Test
