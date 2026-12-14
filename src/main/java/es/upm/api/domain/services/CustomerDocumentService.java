@@ -29,7 +29,8 @@ public class CustomerDocumentService {
     private final UserFinder users;
     private final EngagementFinder engagements;
 
-    public CustomerDocument create(UUID customerId, UUID engagementId, String title, String summary, byte[] pdf, String employeeMobile) {
+    public CustomerDocument create(UUID customerId, UUID engagementId, String title, String summary,
+                                   String extension, byte[] file, String employeeMobile) {
         String filename = slug(title);
         if (filename.isEmpty()) {
             throw new BadRequestException("El título debe contener letras o números.");
@@ -38,7 +39,7 @@ public class CustomerDocumentService {
         UserSnapshot customer = users.readCustomer(customerId);
         UserSnapshot employee = users.readEmployee(employeeMobile);
         String folder = slug(Objects.toString(customer.getFamilyName(), "") + " " + customer.getFirstName());
-        String reference = storage.upload("clients/" + folder + "_" + customerId + "/" + filename + ".pdf", pdf);
+        String reference = storage.upload("clients/" + folder + "_" + customerId + "/" + filename + "." + extension, file);
         var document = new CustomerDocument(UUID.randomUUID(), customer, engagement, title.strip(), summary.strip(), reference,
                 Instant.now(), employee);
         documents.create(document);
@@ -61,7 +62,7 @@ public class CustomerDocumentService {
                 .toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", "-").replaceAll("^-|-$", "");
     }
 
-    public byte[] readPdf(UUID id) {
+    public DocumentStorage.Content readFile(UUID id) {
         return storage.read(documents.read(id).fileReference());
     }
 

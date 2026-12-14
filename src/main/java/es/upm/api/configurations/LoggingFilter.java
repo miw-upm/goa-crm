@@ -8,6 +8,7 @@ import lombok.extern.log4j.Log4j2;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.ContentCachingRequestWrapper;
@@ -50,6 +51,9 @@ public class LoggingFilter extends OncePerRequestFilter {
     }
 
     private String formatResponseBody(ContentCachingResponseWrapper response) throws IOException {
+        if (response.containsHeader(HttpHeaders.CONTENT_DISPOSITION)) {
+            return "[Documento - " + response.getContentSize() + " bytes]";
+        }
         String contentType = response.getContentType();
         if (contentType == null) {
             return new String(response.getContentAsByteArray(), response.getCharacterEncoding());

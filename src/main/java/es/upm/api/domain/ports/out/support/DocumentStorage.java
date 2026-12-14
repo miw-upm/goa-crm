@@ -1,9 +1,12 @@
 package es.upm.api.domain.ports.out.support;
 
 public interface DocumentStorage {
-    String upload(String fileReference, byte[] pdf);
+    String upload(String fileReference, byte[] file);
 
-    byte[] read(String fileReference);
+    Content read(String fileReference);
 
     void delete(String fileReference);
+
+    record Content(String filename, String contentType, byte[] bytes) {
+    }
 }
