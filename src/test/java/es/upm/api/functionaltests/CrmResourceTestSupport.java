@@ -164,7 +164,7 @@ abstract class CrmResourceTestSupport {
                 .filter(call -> saved.id().equals(call.id())).findFirst().orElseThrow();
     }
 
-    record Call(UUID id, String contactName, UserSnapshot customer, EngagementSnapshot engagement,
+    record Call(UUID id, String contactName, String reason, UserSnapshot customer, EngagementSnapshot engagement,
                 Instant occurredAt, Instant endedAt, Long durationMinutes, UserSnapshot handledBy, Task task) {
     }
 }

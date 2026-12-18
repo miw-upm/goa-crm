@@ -11,6 +11,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class PhoneCallResourceFT extends CrmResourceTestSupport {
     @Test
+    void preservesCourtRepresentativeAndLegalAidReasons() {
+        for (String reason : List.of("COURT_REPRESENTATIVE", "LEGAL_AID")) {
+            Call saved = create(Map.of("phoneNumber", "611000001", "contactName", "Ana",
+                    "reason", reason, "summary", "Consulta"));
+            assertThat(reread(saved).reason()).isEqualTo(reason);
+        }
+    }
+
+    @Test
     void rejectsMissingOrNullDirectionAndOccurredAt() {
         for (String field : List.of("direction", "occurredAt")) {
             var input = callInput(Map.of("phoneNumber", "611000001", "contactName", "Ana",
