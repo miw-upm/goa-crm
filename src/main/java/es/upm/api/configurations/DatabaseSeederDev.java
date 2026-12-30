@@ -86,7 +86,7 @@ public class DatabaseSeederDev {
                         Heredera: Marta Romero Navarro, hija de la testadora
                         Legado: colección de libros para su hermana Ana
                         Copia archivada: copia autorizada de cuatro folios""",
-                folder + "testamento-abierto.pdf", yesterday, operator)));
+                null, folder + "testamento-abierto.pdf", yesterday, operator)));
         this.mongo.insert(new CustomerDocumentEntity(new CustomerDocument(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0005"),
                 customer, null, "Escritura de adjudicación de herencia", """
                         Protocolo: 357/2026
@@ -97,6 +97,6 @@ public class DatabaseSeederDev {
                         Finca registral: 8214 del Registro de la Propiedad de Sevilla n.º 3
                         Inmueble: vivienda en calle del Olivo 18, 2.º B, Sevilla
                         Adjudicación: pleno dominio de la vivienda por valor de 185.000 euros""",
-                folder + "escritura-de-adjudicacion-de-herencia.pdf", now, admin6)));
+                null, folder + "escritura-de-adjudicacion-de-herencia.pdf", now, admin6)));
     }
 }

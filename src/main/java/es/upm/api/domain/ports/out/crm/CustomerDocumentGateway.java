@@ -13,6 +13,8 @@ public interface CustomerDocumentGateway {
 
     List<CustomerDocument> find(CustomerDocumentFindCriteria criteria);
 
+    List<String> findFolders(UUID customerId);
+
     void update(UUID id, String title, String summary, boolean engagementProvided, UUID engagementId);
 
     void delete(UUID id);

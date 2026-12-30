@@ -7,5 +7,5 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.UUID;
 
 public record CustomerDocumentCreationDto(@NotNull UUID customerId, UUID engagementId, @NotBlank String title,
-                                          @NotBlank String summary, @NotNull MultipartFile file) {
+                                          @NotBlank String summary, String folder, @NotNull MultipartFile file) {
 }

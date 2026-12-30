@@ -16,6 +16,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -76,11 +77,13 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
     }
 
     @ParameterizedTest
-    @CsvSource({"pdf,application/pdf,inline", "XLSX,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,attachment",
-            "docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,attachment"})
-    void createsListsAndReadsOriginalByStoredReference(String extension, String type, String disposition) {
+    @CsvSource({"pdf,application/pdf,inline,,",
+            "XLSX,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,attachment,'   ',",
+            "docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,attachment,Partición Herencia,particion-herencia"})
+    void createsListsAndReadsOriginalByStoredReference(String extension, String type, String disposition,
+                                                       String folder, String expectedFolder) {
         String filename = "nota-simple-1248." + extension.toLowerCase(java.util.Locale.ROOT);
-        String key = "clients/ana_" + CUSTOMER + "/" + filename;
+        String key = "clients/ana_" + CUSTOMER + "/" + (expectedFolder == null ? "" : expectedFolder + "/") + filename;
         byte[] file = "original".getBytes(StandardCharsets.US_ASCII);
         var uploads = new java.util.concurrent.atomic.AtomicInteger();
         support.createContext("/documents", exchange -> {
@@ -118,6 +121,9 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
         var form = new LinkedMultiValueMap<String, Object>();
         form.add("customerId", CUSTOMER);
         form.add("engagementId", LETTER);
+        if (folder != null) {
+            form.add("folder", folder);
+        }
         form.add("title", "Nota simple 1248");
         form.add("summary", "**Protocolo:** 1248");
         form.add("file", new ByteArrayResource(file) {
@@ -131,6 +137,14 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
                 .expectBody(CustomerDocument.class).returnResult().getResponseBody();
         assertThat(saved.engagement().getId()).isEqualTo(UUID.fromString(LETTER));
         assertThat(saved.fileReference()).isEqualTo(key);
+        assertThat(saved.folder()).isEqualTo(expectedFolder);
+        if (expectedFolder != null) {
+            http.get().uri(DOCUMENTS + "?folder={folder}", "PARTICIÓN HERENCIA").headers(h -> h.setBearerAuth("staff"))
+                    .exchange().expectStatus().isOk().expectBody(CustomerDocument[].class)
+                    .value(docs -> assertThat(docs).extracting(CustomerDocument::folder).containsExactly(expectedFolder));
+        }
+        http.get().uri(DOCUMENTS + "?customerId=" + CUSTOMER + "&folder=otra").headers(h -> h.setBearerAuth("staff"))
+                .exchange().expectStatus().isOk().expectBody(CustomerDocument[].class).value(docs -> assertThat(docs).isEmpty());
         http.post().uri(DOCUMENTS).headers(h -> h.setBearerAuth("staff")).contentType(MediaType.MULTIPART_FORM_DATA)
                 .body(form).exchange().expectStatus().isEqualTo(409);
         http.get().uri(DOCUMENTS + "?customerId=" + CUSTOMER).headers(h -> h.setBearerAuth("staff")).exchange()
@@ -177,7 +191,7 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
                     .body(java.util.Map.of("title", title, "summary", summary)).exchange().expectStatus().isNoContent();
             assertThat(mongo.findById(original.id(), CustomerDocumentEntity.class)).isEqualTo(
                     new CustomerDocumentEntity(original.id(), original.customerId(), original.engagementId(), title, summary,
-                            key, original.createdAt(), original.createdById()));
+                            expectedFolder, key, original.createdAt(), original.createdById()));
         }
         http.patch().uri(path).headers(h -> h.setBearerAuth("staff")).contentType(MediaType.APPLICATION_JSON)
                 .body(java.util.Map.of("title", " ", "summary", "Resumen")).exchange().expectStatus().isBadRequest();
@@ -198,10 +212,47 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
         mongo.remove(original);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"Engagement Letters", "engagement-letters", "una/otra", "una\\otra", ".."})
+    void rejectsReservedOrInvalidFolder(String folder) {
+        support.createContext("/documents", exchange -> exchange.sendResponseHeaders(500, -1));
+        var form = new LinkedMultiValueMap<String, Object>();
+        form.add("customerId", CUSTOMER);
+        form.add("title", "Nota simple");
+        form.add("summary", "Resumen");
+        form.add("folder", folder);
+        form.add("file", new ByteArrayResource(new byte[]{1}) {
+            @Override
+            public String getFilename() {
+                return "nota.pdf";
+            }
+        });
+        http.post().uri(DOCUMENTS).headers(h -> h.setBearerAuth("staff"))
+                .contentType(MediaType.MULTIPART_FORM_DATA).body(form).exchange().expectStatus().isBadRequest();
+    }
+
+    @Test
+    void suggestsOnlyDistinctFoldersOfSelectedCustomer() {
+        support.createContext("/documents", exchange -> exchange.sendResponseHeaders(500, -1));
+        var documents = new java.util.ArrayList<CustomerDocumentEntity>();
+        try {
+            for (String folder : java.util.Arrays.asList("ventas", "herencia", "ventas", null, "otra")) {
+                String customer = "otra".equals(folder) ? UUID.randomUUID().toString() : CUSTOMER;
+                documents.add(mongo.insert(new CustomerDocumentEntity(UUID.randomUUID().toString(), customer, null,
+                        "Título", "Resumen", folder, "clients/archivo/titulo.pdf", Instant.now(), EMPLOYEE)));
+            }
+            http.get().uri(DOCUMENTS + "/folders?customerId=" + CUSTOMER).headers(h -> h.setBearerAuth("staff"))
+                    .exchange().expectStatus().isOk().expectBody(String[].class)
+                    .value(folders -> assertThat(folders).containsExactly("herencia", "ventas"));
+        } finally {
+            documents.forEach(mongo::remove);
+        }
+    }
+
     @Test
     void onlyAdminCanDeleteAndFailedStorageDeletePreservesDocument() {
         var document = mongo.insert(new CustomerDocumentEntity(UUID.randomUUID().toString(), CUSTOMER, null,
-                "Título actual", "Resumen", "clients/archivo/titulo-original.pdf",
+                "Título actual", "Resumen", null, "clients/archivo/titulo-original.pdf",
                 Instant.parse("2026-01-01T10:00:00Z"), EMPLOYEE));
         var attempts = new AtomicInteger();
         support.createContext("/documents", exchange -> {

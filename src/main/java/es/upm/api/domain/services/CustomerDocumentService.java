@@ -29,19 +29,21 @@ public class CustomerDocumentService {
     private final UserFinder users;
     private final EngagementFinder engagements;
 
-    public CustomerDocument create(UUID customerId, UUID engagementId, String title, String summary,
+    public CustomerDocument create(UUID customerId, UUID engagementId, String title, String summary, String folder,
                                    String extension, byte[] file, String employeeMobile) {
         String filename = slug(title);
         if (filename.isEmpty()) {
             throw new BadRequestException("El título debe contener letras o números.");
         }
+        String subfolder = normalizeFolder(folder);
         var engagement = readEngagement(customerId, engagementId);
         UserSnapshot customer = users.readCustomer(customerId);
         UserSnapshot employee = users.readEmployee(employeeMobile);
-        String folder = slug(Objects.toString(customer.getFamilyName(), "") + " " + customer.getFirstName());
-        String reference = storage.upload("clients/" + folder + "_" + customerId + "/" + filename + "." + extension, file);
-        var document = new CustomerDocument(UUID.randomUUID(), customer, engagement, title.strip(), summary.strip(), reference,
-                Instant.now(), employee);
+        String customerFolder = slug(Objects.toString(customer.getFamilyName(), "") + " " + customer.getFirstName());
+        String path = "clients/" + customerFolder + "_" + customerId + "/" + (subfolder == null ? "" : subfolder + "/");
+        String reference = storage.upload(path + filename + "." + extension, file);
+        var document = new CustomerDocument(UUID.randomUUID(), customer, engagement, title.strip(), summary.strip(),
+                subfolder, reference, Instant.now(), employee);
         documents.create(document);
         return document;
     }
@@ -57,6 +59,20 @@ public class CustomerDocumentService {
         return engagement;
     }
 
+    private static String normalizeFolder(String folder) {
+        if (folder == null || folder.isBlank()) {
+            return null;
+        }
+        String name = slug(folder);
+        if (name.isEmpty() || folder.contains("/") || folder.contains("\\")) {
+            throw new BadRequestException("Indique un nombre de carpeta sin separadores de ruta.");
+        }
+        if ("engagement-letters".equals(name)) {
+            throw new BadRequestException("La carpeta engagement-letters está reservada para hojas de encargo.");
+        }
+        return name;
+    }
+
     private static String slug(String text) {
         return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}+", "")
                 .toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", "-").replaceAll("^-|-$", "");
@@ -66,9 +82,20 @@ public class CustomerDocumentService {
         return storage.read(documents.read(id).fileReference());
     }
 
+    public List<String> findFolders(UUID customerId) {
+        return documents.findFolders(customerId).stream().sorted().toList();
+    }
+
     public List<CustomerDocument> find(CustomerDocumentFindCriteria criteria) {
         if (criteria.isEmpty()) {
             return List.of();
+        }
+        if (criteria.getFolder() != null && !criteria.getFolder().isBlank()) {
+            String folder = slug(criteria.getFolder());
+            if (folder.isEmpty()) {
+                return List.of();
+            }
+            criteria.setFolder(folder);
         }
         var found = documents.find(criteria);
         var ids = found.stream().flatMap(doc -> Stream.of(doc.customer().getId(), doc.createdBy().getId())).distinct().toList();
@@ -80,7 +107,7 @@ public class CustomerDocumentService {
         return found.stream().map(doc -> new CustomerDocument(doc.id(),
                 people.getOrDefault(doc.customer().getId(), doc.customer()),
                 doc.engagement() == null ? null : letters.getOrDefault(doc.engagement().getId(), doc.engagement()),
-                doc.title(), doc.summary(), doc.fileReference(), doc.createdAt(),
+                doc.title(), doc.summary(), doc.folder(), doc.fileReference(), doc.createdAt(),
                 people.getOrDefault(doc.createdBy().getId(), doc.createdBy()))).toList();
     }
 

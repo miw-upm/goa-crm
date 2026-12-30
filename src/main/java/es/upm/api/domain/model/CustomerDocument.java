@@ -7,5 +7,5 @@ import java.time.Instant;
 import java.util.UUID;
 
 public record CustomerDocument(UUID id, UserSnapshot customer, EngagementSnapshot engagement, String title,
-                               String summary, String fileReference, Instant createdAt, UserSnapshot createdBy) {
+                               String summary, String folder, String fileReference, Instant createdAt, UserSnapshot createdBy) {
 }
