@@ -139,6 +139,13 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
         assertThat(saved.fileReference()).isEqualTo(key);
         assertThat(saved.folder()).isEqualTo(expectedFolder);
         if (expectedFolder != null) {
+            String exact = DOCUMENTS + "?customerId=" + CUSTOMER + "&exactFolder=true&folder=";
+            http.get().uri(exact + "particion").headers(h -> h.setBearerAuth("staff")).exchange()
+                    .expectStatus().isOk().expectBody(CustomerDocument[].class)
+                    .value(docs -> assertThat(docs).hasSize(0));
+            http.get().uri(exact + expectedFolder).headers(h -> h.setBearerAuth("staff")).exchange()
+                    .expectStatus().isOk().expectBody(CustomerDocument[].class)
+                    .value(docs -> assertThat(docs).hasSize(1));
             http.get().uri(DOCUMENTS + "?folder={folder}", "PARTICIÓN HERENCIA").headers(h -> h.setBearerAuth("staff"))
                     .exchange().expectStatus().isOk().expectBody(CustomerDocument[].class)
                     .value(docs -> assertThat(docs).extracting(CustomerDocument::folder).containsExactly(expectedFolder));

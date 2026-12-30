@@ -57,7 +57,7 @@ public class DatabaseSeederDev {
                 .reason(CallReason.POTENTIAL_ENGAGEMENT).summary("Solicita una primera cita de consulta.")
                 .build();
         incoming.setTask(new Task(UUID.randomUUID(), "Llamada telefónica", "Confirmar la cita", Priority.NORMAL,
-                admin6, now, today, today.plusDays(2), null, null, null));
+                admin6, now, today, today.plusDays(2), null, null, null, null));
         this.mongo.insert(new TaskEntity(incoming.getTask()));
         this.mongo.insert(new PhoneCallEntity(incoming));
         this.mongo.insert(new PhoneCallEntity(PhoneCall.builder()
@@ -70,10 +70,10 @@ public class DatabaseSeederDev {
 
         this.mongo.insert(new TaskEntity(new Task(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0002"),
                 "Documento", "Comprobar la recepción de la nota simple", Priority.HIGH, admin6,
-                yesterday, today, today.plusDays(5), null, customer, engagement)));
+                yesterday, today, today.plusDays(5), null, customer, engagement, null)));
         this.mongo.insert(new TaskEntity(new Task(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0003"),
                 "Documento", "Recoger la copia del testamento", Priority.LOW, operator,
-                now.minus(3, ChronoUnit.DAYS), today.minusDays(1), null, yesterday, customer, engagement)));
+                now.minus(3, ChronoUnit.DAYS), today.minusDays(1), null, yesterday, customer, engagement, null)));
 
         String folder = "clients/romero-navarro-cliente4_" + customer.getId() + "/";
         this.mongo.insert(new CustomerDocumentEntity(new CustomerDocument(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0004"),

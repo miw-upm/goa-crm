@@ -11,7 +11,7 @@ import java.util.UUID;
 
 public record Task(UUID id, String type, String description, Priority priority, UserSnapshot assignee,
                    Instant createdAt, LocalDate reviewDate, LocalDate dueDate, Instant resolvedAt,
-                   UserSnapshot customer, EngagementSnapshot engagement) {
+                   UserSnapshot customer, EngagementSnapshot engagement, String folder) {
     public static final Comparator<Task> ORDER = Comparator.comparing(Task::priority)
             .thenComparing(Task::reviewDate).thenComparing(Task::id);
 

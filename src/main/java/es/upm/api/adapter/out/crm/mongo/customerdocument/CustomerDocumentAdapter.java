@@ -49,7 +49,9 @@ public class CustomerDocumentAdapter implements CustomerDocumentGateway {
             query.addCriteria(Criteria.where("engagementId").is(criteria.getEngagementId().toString()));
         }
         if (StringUtils.hasText(criteria.getFolder())) {
-            query.addCriteria(Criteria.where("folder").regex(Pattern.quote(criteria.getFolder()), "i"));
+            Criteria folder = Criteria.where("folder");
+            query.addCriteria(Boolean.TRUE.equals(criteria.getExactFolder()) ? folder.is(criteria.getFolder())
+                    : folder.regex(Pattern.quote(criteria.getFolder()), "i"));
         }
         if (StringUtils.hasText(criteria.getTitle())) {
             query.addCriteria(Criteria.where("title").regex(Pattern.quote(criteria.getTitle().strip()), "i"));

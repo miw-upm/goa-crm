@@ -15,6 +15,7 @@ public class CustomerDocumentFindCriteria {
     private String title;
     private String summary;
     private String folder;
+    private Boolean exactFolder;
 
     public boolean isEmpty() {
         return customerId == null && engagementId == null

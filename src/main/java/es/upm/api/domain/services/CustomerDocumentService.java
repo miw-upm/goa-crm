@@ -12,10 +12,8 @@ import es.upm.miw.exception.BadRequestException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.text.Normalizer;
 import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -31,15 +29,15 @@ public class CustomerDocumentService {
 
     public CustomerDocument create(UUID customerId, UUID engagementId, String title, String summary, String folder,
                                    String extension, byte[] file, String employeeMobile) {
-        String filename = slug(title);
+        String filename = CustomerDocumentFolder.slug(title);
         if (filename.isEmpty()) {
             throw new BadRequestException("El título debe contener letras o números.");
         }
-        String subfolder = normalizeFolder(folder);
+        String subfolder = CustomerDocumentFolder.normalize(folder);
         var engagement = readEngagement(customerId, engagementId);
         UserSnapshot customer = users.readCustomer(customerId);
         UserSnapshot employee = users.readEmployee(employeeMobile);
-        String customerFolder = slug(Objects.toString(customer.getFamilyName(), "") + " " + customer.getFirstName());
+        String customerFolder = CustomerDocumentFolder.slug(Objects.toString(customer.getFamilyName(), "") + " " + customer.getFirstName());
         String path = "clients/" + customerFolder + "_" + customerId + "/" + (subfolder == null ? "" : subfolder + "/");
         String reference = storage.upload(path + filename + "." + extension, file);
         var document = new CustomerDocument(UUID.randomUUID(), customer, engagement, title.strip(), summary.strip(),
@@ -59,25 +57,6 @@ public class CustomerDocumentService {
         return engagement;
     }
 
-    private static String normalizeFolder(String folder) {
-        if (folder == null || folder.isBlank()) {
-            return null;
-        }
-        String name = slug(folder);
-        if (name.isEmpty() || folder.contains("/") || folder.contains("\\")) {
-            throw new BadRequestException("Indique un nombre de carpeta sin separadores de ruta.");
-        }
-        if ("engagement-letters".equals(name)) {
-            throw new BadRequestException("La carpeta engagement-letters está reservada para hojas de encargo.");
-        }
-        return name;
-    }
-
-    private static String slug(String text) {
-        return Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}+", "")
-                .toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", "-").replaceAll("^-|-$", "");
-    }
-
     public DocumentStorage.Content readFile(UUID id) {
         return storage.read(documents.read(id).fileReference());
     }
@@ -91,7 +70,7 @@ public class CustomerDocumentService {
             return List.of();
         }
         if (criteria.getFolder() != null && !criteria.getFolder().isBlank()) {
-            String folder = slug(criteria.getFolder());
+            String folder = CustomerDocumentFolder.slug(criteria.getFolder());
             if (folder.isEmpty()) {
                 return List.of();
             }
