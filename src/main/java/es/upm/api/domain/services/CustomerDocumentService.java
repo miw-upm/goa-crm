@@ -37,8 +37,7 @@ public class CustomerDocumentService {
         var engagement = readEngagement(customerId, engagementId);
         UserSnapshot customer = users.readCustomer(customerId);
         UserSnapshot employee = users.readEmployee(employeeMobile);
-        String customerFolder = CustomerDocumentFolder.slug(Objects.toString(customer.getFamilyName(), "") + " " + customer.getFirstName());
-        String path = "clients/" + customerFolder + "_" + customerId + "/" + (subfolder == null ? "" : subfolder + "/");
+        String path = "clients/" + customerId + "/" + (subfolder == null ? "" : subfolder + "/");
         String reference = storage.upload(path + filename + "." + extension, file);
         var document = new CustomerDocument(UUID.randomUUID(), customer, engagement, title.strip(), summary.strip(),
                 subfolder, reference, Instant.now(), employee);

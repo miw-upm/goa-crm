@@ -83,7 +83,7 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
     void createsListsAndReadsOriginalByStoredReference(String extension, String type, String disposition,
                                                        String folder, String expectedFolder) {
         String filename = "nota-simple-1248." + extension.toLowerCase(java.util.Locale.ROOT);
-        String key = "clients/ana_" + CUSTOMER + "/" + (expectedFolder == null ? "" : expectedFolder + "/") + filename;
+        String key = "clients/" + CUSTOMER + "/" + (expectedFolder == null ? "" : expectedFolder + "/") + filename;
         byte[] file = "original".getBytes(StandardCharsets.US_ASCII);
         var uploads = new java.util.concurrent.atomic.AtomicInteger();
         support.createContext("/documents", exchange -> {
