@@ -14,9 +14,12 @@ public class CustomerDocumentFindCriteria {
     private UUID engagementId;
     private String title;
     private String summary;
+    private String folder;
+    private Boolean exactFolder;
 
     public boolean isEmpty() {
         return customerId == null && engagementId == null
-                && (title == null || title.isBlank()) && (summary == null || summary.isBlank());
+                && (title == null || title.isBlank()) && (summary == null || summary.isBlank())
+                && (folder == null || folder.isBlank());
     }
 }

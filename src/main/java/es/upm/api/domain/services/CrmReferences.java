@@ -48,7 +48,7 @@ public class CrmReferences {
         if (task == null) return null;
         return new Task(task.id(), task.type(), task.description(), task.priority(), user(task.assignee()),
                 task.createdAt(), task.reviewDate(), task.dueDate(), task.resolvedAt(),
-                user(task.customer()), engagement(task.engagement()));
+                user(task.customer()), engagement(task.engagement()), task.folder());
     }
 
     public PhoneCall resolve(PhoneCall call) {

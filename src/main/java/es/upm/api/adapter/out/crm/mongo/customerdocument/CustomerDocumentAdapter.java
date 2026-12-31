@@ -34,6 +34,12 @@ public class CustomerDocumentAdapter implements CustomerDocumentGateway {
     }
 
     @Override
+    public List<String> findFolders(UUID customerId) {
+        Query query = Query.query(Criteria.where("customerId").is(customerId.toString()).and("folder").ne(null));
+        return mongoTemplate.findDistinct(query, "folder", CustomerDocumentEntity.class, String.class);
+    }
+
+    @Override
     public List<CustomerDocument> find(CustomerDocumentFindCriteria criteria) {
         Query query = new Query();
         if (criteria.getCustomerId() != null) {
@@ -41,6 +47,11 @@ public class CustomerDocumentAdapter implements CustomerDocumentGateway {
         }
         if (criteria.getEngagementId() != null) {
             query.addCriteria(Criteria.where("engagementId").is(criteria.getEngagementId().toString()));
+        }
+        if (StringUtils.hasText(criteria.getFolder())) {
+            Criteria folder = Criteria.where("folder");
+            query.addCriteria(Boolean.TRUE.equals(criteria.getExactFolder()) ? folder.is(criteria.getFolder())
+                    : folder.regex(Pattern.quote(criteria.getFolder()), "i"));
         }
         if (StringUtils.hasText(criteria.getTitle())) {
             query.addCriteria(Criteria.where("title").regex(Pattern.quote(criteria.getTitle().strip()), "i"));

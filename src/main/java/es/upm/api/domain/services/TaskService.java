@@ -70,7 +70,8 @@ public class TaskService {
             assignee = taskFactory.resolveAssignee(fields.assigneeMobile(), users.readEmployee(employeeMobile));
         }
         Task task = new Task(current.id(), fields.type().trim(), fields.description().trim(), fields.priority(),
-                assignee, current.createdAt(), fields.reviewDate(), fields.dueDate(), update.resolvedAt(), customer, engagement);
+                assignee, current.createdAt(), fields.reviewDate(), fields.dueDate(), update.resolvedAt(), customer, engagement,
+                taskFactory.folder(fields.folder(), customer));
         workTasks.updateTask(task, current.assignee().getId());
     }
 

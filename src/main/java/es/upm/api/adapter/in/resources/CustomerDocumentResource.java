@@ -42,13 +42,18 @@ public class CustomerDocumentResource {
         if (!extension.matches("[a-zA-Z0-9]+")) {
             throw new BadRequestException("Extensión de documento incorrecta.");
         }
-        return service.create(input.customerId(), input.engagementId(), input.title(), input.summary(),
+        return service.create(input.customerId(), input.engagementId(), input.title(), input.summary(), input.folder(),
                 extension.toLowerCase(Locale.ROOT), input.file().getBytes(), employee.getName());
     }
 
     @GetMapping
     public List<CustomerDocument> find(@ModelAttribute CustomerDocumentFindCriteria criteria) {
         return service.find(criteria);
+    }
+
+    @GetMapping("/folders")
+    public List<String> findFolders(@RequestParam UUID customerId) {
+        return service.findFolders(customerId);
     }
 
     @GetMapping("/{id}/content")

@@ -57,7 +57,7 @@ public class DatabaseSeederDev {
                 .reason(CallReason.POTENTIAL_ENGAGEMENT).summary("Solicita una primera cita de consulta.")
                 .build();
         incoming.setTask(new Task(UUID.randomUUID(), "Llamada telefónica", "Confirmar la cita", Priority.NORMAL,
-                admin6, now, today, today.plusDays(2), null, null, null));
+                admin6, now, today, today.plusDays(2), null, null, null, null));
         this.mongo.insert(new TaskEntity(incoming.getTask()));
         this.mongo.insert(new PhoneCallEntity(incoming));
         this.mongo.insert(new PhoneCallEntity(PhoneCall.builder()
@@ -70,10 +70,10 @@ public class DatabaseSeederDev {
 
         this.mongo.insert(new TaskEntity(new Task(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0002"),
                 "Documento", "Comprobar la recepción de la nota simple", Priority.HIGH, admin6,
-                yesterday, today, today.plusDays(5), null, customer, engagement)));
+                yesterday, today, today.plusDays(5), null, customer, engagement, null)));
         this.mongo.insert(new TaskEntity(new Task(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0003"),
                 "Documento", "Recoger la copia del testamento", Priority.LOW, operator,
-                now.minus(3, ChronoUnit.DAYS), today.minusDays(1), null, yesterday, customer, engagement)));
+                now.minus(3, ChronoUnit.DAYS), today.minusDays(1), null, yesterday, customer, engagement, null)));
 
         String folder = "clients/romero-navarro-cliente4_" + customer.getId() + "/";
         this.mongo.insert(new CustomerDocumentEntity(new CustomerDocument(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0004"),
@@ -86,7 +86,7 @@ public class DatabaseSeederDev {
                         Heredera: Marta Romero Navarro, hija de la testadora
                         Legado: colección de libros para su hermana Ana
                         Copia archivada: copia autorizada de cuatro folios""",
-                folder + "testamento-abierto.pdf", yesterday, operator)));
+                null, folder + "testamento-abierto.pdf", yesterday, operator)));
         this.mongo.insert(new CustomerDocumentEntity(new CustomerDocument(UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeffff0005"),
                 customer, null, "Escritura de adjudicación de herencia", """
                         Protocolo: 357/2026
@@ -97,6 +97,6 @@ public class DatabaseSeederDev {
                         Finca registral: 8214 del Registro de la Propiedad de Sevilla n.º 3
                         Inmueble: vivienda en calle del Olivo 18, 2.º B, Sevilla
                         Adjudicación: pleno dominio de la vivienda por valor de 185.000 euros""",
-                folder + "escritura-de-adjudicacion-de-herencia.pdf", now, admin6)));
+                null, folder + "escritura-de-adjudicacion-de-herencia.pdf", now, admin6)));
     }
 }

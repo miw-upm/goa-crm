@@ -66,12 +66,15 @@ class TaskResourceFT extends CrmResourceTestSupport {
                 "direction", "OUTGOING", "task", Map.of("description", "Llamar de nuevo", "reviewDate", "2027-01-16")));
         Map<String, Object> input = new java.util.HashMap<>(Map.of("customerId", CUSTOMER, "engagementId", LETTER,
                 "type", "Documento", "description", "Reclamar nota simple", "reviewDate", "2027-01-15"));
+        input.put("folder", "Recurso de apelación");
         var request = http.post().uri("/work-tasks").headers(h -> h.setBearerAuth("staff"))
                 .contentType(MediaType.APPLICATION_JSON).body(input).exchange().expectStatus().is2xxSuccessful()
                 .expectBody(Task.class).returnResult().getResponseBody();
         assertThat(request.customer().getId()).hasToString(CUSTOMER);
         assertThat(request.engagement().getId()).hasToString(LETTER);
         assertThat(request.createdAt()).isNotNull();
+        assertThat(request.folder()).isEqualTo("recurso-de-apelacion");
+        assertThat(call.task().folder()).isNull();
 
         Task[] rows = tasks("PENDING", "staff");
         assertThat(rows).filteredOn(row -> row.id().equals(call.task().id()) || row.id().equals(request.id()))
@@ -87,10 +90,43 @@ class TaskResourceFT extends CrmResourceTestSupport {
         var received = http.get().uri("/work-tasks/" + request.id()).headers(h -> h.setBearerAuth("staff")).exchange()
                 .expectStatus().isOk().expectBody(Task.class).returnResult().getResponseBody();
         assertThat(received.resolvedAt()).isNotNull();
+        assertThat(received.folder()).isEqualTo("recurso-de-apelacion");
         assertThat(tasks("PENDING", "staff")).noneMatch(row -> row.id().equals(request.id()));
         assertThat(tasks("COMPLETED", "staff")).anyMatch(row -> row.id().equals(request.id()));
         http.get().uri("/tasks?status=COMPLETED").headers(h -> h.setBearerAuth("staff"))
                 .exchange().expectStatus().isOk().expectBody().jsonPath("$[0].resolvedAt").isNotEmpty();
+    }
+
+    @Test
+    void assignsAndClearsFolderOnExistingTask() {
+        var fields = new java.util.HashMap<>(Map.of("customerId", CUSTOMER, "engagementId", LETTER,
+                "type", "Documento", "description", "Revisar", "reviewDate", "2027-01-15"));
+        Task task = http.post().uri("/work-tasks").headers(h -> h.setBearerAuth("staff"))
+                .contentType(MediaType.APPLICATION_JSON).body(fields).exchange().expectStatus().is2xxSuccessful()
+                .expectBody(Task.class).returnResult().getResponseBody();
+        assertThat(task.folder()).isNull();
+        fields.put("assigneeMobile", task.assignee().getMobile());
+        for (String folder : List.of("recurso", "")) {
+            fields.put("folder", folder);
+            http.put().uri("/tasks/" + task.id()).headers(h -> h.setBearerAuth("staff"))
+                    .contentType(MediaType.APPLICATION_JSON).body(Map.of("fields", fields))
+                    .exchange().expectStatus().isNoContent();
+            assertThat(tasks("PENDING", "staff")).filteredOn(row -> row.id().equals(task.id())).singleElement()
+                    .extracting(Task::folder).isEqualTo(folder.isEmpty() ? null : folder);
+        }
+    }
+
+    @Test
+    void rejectsFolderWithoutCustomerOrWithReservedName() {
+        var fields = new java.util.HashMap<>(Map.of("type", "Recurso", "description", "Revisar",
+                "reviewDate", "2027-01-15", "folder", "recurso"));
+        http.post().uri("/work-tasks").headers(h -> h.setBearerAuth("staff"))
+                .contentType(MediaType.APPLICATION_JSON).body(fields).exchange().expectStatus().isBadRequest();
+        fields.put("customerId", CUSTOMER);
+        fields.put("engagementId", LETTER);
+        fields.put("folder", "engagement-letters");
+        http.post().uri("/work-tasks").headers(h -> h.setBearerAuth("staff"))
+                .contentType(MediaType.APPLICATION_JSON).body(fields).exchange().expectStatus().isBadRequest();
     }
 
     @Test
