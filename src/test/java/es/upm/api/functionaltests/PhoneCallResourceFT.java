@@ -92,16 +92,17 @@ class PhoneCallResourceFT extends CrmResourceTestSupport {
                 .jsonPath("$[0].id").isEqualTo(LETTER)
                 .jsonPath("$[0].length()").isEqualTo(2)
                 .jsonPath("$[1]").doesNotExist();
-        Call read = reread(create(Map.of("phoneNumber", "666123666",
+        Instant now = Instant.ofEpochMilli(System.currentTimeMillis());
+        Call read = reread(create(Map.of("phoneNumber", "666123666", "occurredAt", now.minusSeconds(3).toString(),
                 "reason", "EXISTING_ENGAGEMENT", "summary", "Llama por la herencia")));
         assertThat(read.customer().getId()).hasToString(CUSTOMER);
         assertThat(read.engagement().getId()).hasToString(LETTER);
         assertThat(read.engagement().getProcedureTitles()).containsExactly("Herencia");
-        var input = Map.of("phoneNumber", "666123666", "engagementId", LETTER,
-                "reason", "EXISTING_ENGAGEMENT", "summary", "Seguimiento");
-        Call second = create(input);
-        Call latest = create(input);
-        create(Map.of("phoneNumber", "611000001", "contactName", read.contactName(),
+        Call second = create(Map.of("phoneNumber", "666123666", "engagementId", LETTER,
+                "occurredAt", now.minusSeconds(2).toString(), "reason", "EXISTING_ENGAGEMENT", "summary", "Seguimiento"));
+        Call latest = create(Map.of("phoneNumber", "666123666", "engagementId", LETTER,
+                "occurredAt", now.minusSeconds(1).toString(), "reason", "EXISTING_ENGAGEMENT", "summary", "Seguimiento"));
+        create(Map.of("phoneNumber", "611000001", "contactName", read.contactName(), "occurredAt", now.toString(),
                 "reason", "OTHER", "summary", "Otro contacto con el mismo nombre"));
         http.get().uri("/phone-calls/customers/" + CUSTOMER + "/recent-calls").headers(h -> h.setBearerAuth("staff"))
                 .exchange().expectStatus().isOk().expectBody(Call[].class).value(calls ->
