@@ -3,7 +3,9 @@ package es.upm.api.domain.services;
 import es.upm.miw.exception.BadRequestException;
 
 import java.text.Normalizer;
+import java.util.Arrays;
 import java.util.Locale;
+import java.util.stream.Collectors;
 
 final class CustomerDocumentFolder {
     private CustomerDocumentFolder() {
@@ -13,14 +15,22 @@ final class CustomerDocumentFolder {
         if (folder == null || folder.isBlank()) {
             return null;
         }
-        String name = slug(folder);
-        if (name.isEmpty() || folder.contains("/") || folder.contains("\\")) {
-            throw new BadRequestException("Indique un nombre de carpeta sin separadores de ruta.");
+        String[] segments = folder.split("/", -1);
+        for (int i = 0; i < segments.length; i++) {
+            String name = slug(segments[i]);
+            if (name.isEmpty() || segments[i].contains("\\")) {
+                throw new BadRequestException("Indique una carpeta válida en cada nivel y use / como separador.");
+            }
+            if ("engagement-letters".equals(name)) {
+                throw new BadRequestException("La carpeta engagement-letters está reservada para hojas de encargo.");
+            }
+            segments[i] = name;
         }
-        if ("engagement-letters".equals(name)) {
-            throw new BadRequestException("La carpeta engagement-letters está reservada para hojas de encargo.");
-        }
-        return name;
+        return String.join("/", segments);
+    }
+
+    static String slugPath(String folder) {
+        return Arrays.stream(folder.split("/", -1)).map(CustomerDocumentFolder::slug).collect(Collectors.joining("/"));
     }
 
     static String slug(String text) {

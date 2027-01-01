@@ -106,7 +106,7 @@ class TaskResourceFT extends CrmResourceTestSupport {
                 .expectBody(Task.class).returnResult().getResponseBody();
         assertThat(task.folder()).isNull();
         fields.put("assigneeMobile", task.assignee().getMobile());
-        for (String folder : List.of("recurso", "")) {
+        for (String folder : List.of("recurso", "recurso/documentos/anexos", "")) {
             fields.put("folder", folder);
             http.put().uri("/tasks/" + task.id()).headers(h -> h.setBearerAuth("staff"))
                     .contentType(MediaType.APPLICATION_JSON).body(Map.of("fields", fields))
