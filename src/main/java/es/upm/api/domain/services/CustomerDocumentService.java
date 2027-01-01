@@ -69,7 +69,7 @@ public class CustomerDocumentService {
             return List.of();
         }
         if (criteria.getFolder() != null && !criteria.getFolder().isBlank()) {
-            String folder = CustomerDocumentFolder.slug(criteria.getFolder());
+            String folder = CustomerDocumentFolder.slugPath(criteria.getFolder());
             if (folder.isEmpty()) {
                 return List.of();
             }
