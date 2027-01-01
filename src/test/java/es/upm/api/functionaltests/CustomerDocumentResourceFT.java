@@ -79,7 +79,8 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
     @ParameterizedTest
     @CsvSource({"pdf,application/pdf,inline,,",
             "XLSX,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,attachment,'   ',",
-            "docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,attachment,Partición Herencia,particion-herencia"})
+            "docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,attachment,Partición Herencia,particion-herencia",
+            "pdf,application/pdf,inline,herencia/ Partición Herencia /Año 2025,herencia/particion-herencia/ano-2025"})
     void createsListsAndReadsOriginalByStoredReference(String extension, String type, String disposition,
                                                        String folder, String expectedFolder) {
         String filename = "nota-simple-1248." + extension.toLowerCase(java.util.Locale.ROOT);
@@ -220,7 +221,8 @@ class CustomerDocumentResourceFT extends CrmResourceTestSupport {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Engagement Letters", "engagement-letters", "una/otra", "una\\otra", ".."})
+    @ValueSource(strings = {"Engagement Letters", "engagement-letters", "Engagement Letters/actas",
+            "/una", "una/", "una//dos", "una/ /dos", "una/../dos", "una\\otra", ".."})
     void rejectsReservedOrInvalidFolder(String folder) {
         support.createContext("/documents", exchange -> exchange.sendResponseHeaders(500, -1));
         var form = new LinkedMultiValueMap<String, Object>();
